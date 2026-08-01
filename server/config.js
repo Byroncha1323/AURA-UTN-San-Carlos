@@ -1,3 +1,4 @@
+// Variables mínimas necesarias cuando se utiliza la base institucional real.
 const REQUERIDAS_BD = ['DB_SERVER', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
 
 /**
@@ -5,23 +6,17 @@ const REQUERIDAS_BD = ['DB_SERVER', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
  * publicar una API aparentemente disponible pero sin controles operativos.
  */
 const validarConfiguracion = (env = process.env) => {
+  // Se acumulan todos los problemas para corregirlos en un solo intento.
   const errores = [];
   const esDemo = env.DEMO_MODE === 'true';
   const esProduccion = env.NODE_ENV === 'production';
 
+  // Producción exige un secreto más largo que el entorno de desarrollo.
   if (!env.JWT_SECRET || env.JWT_SECRET.length < (esProduccion ? 32 : 20)) {
     errores.push(`JWT_SECRET debe tener al menos ${esProduccion ? 32 : 20} caracteres`);
   }
 
-  if (esDemo) {
-    if (!/^[^\s@]+@utn\.ac\.cr$/i.test(env.DEMO_ADMIN_EMAIL || '')) {
-      errores.push('DEMO_ADMIN_EMAIL debe ser un correo institucional');
-    }
-    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,72}$/.test(env.DEMO_ADMIN_PASSWORD || '')) {
-      errores.push('DEMO_ADMIN_PASSWORD debe ser una contraseña robusta');
-    }
-  }
-
+  // El modo demo vive en memoria; el modo real sí necesita credenciales de SQL.
   if (!esDemo) {
     for (const clave of REQUERIDAS_BD) {
       if (!env[clave]) errores.push(`${clave} es obligatorio`);

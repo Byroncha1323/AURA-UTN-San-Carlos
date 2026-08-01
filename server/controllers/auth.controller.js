@@ -7,7 +7,11 @@ const { correoInstitucional, contrasenaSegura, responderErrores, responderErrorI
 const { enviarRecuperacion } = require('../services/email.service');
 const { registrarLoginExitoso } = require('../middleware/security.middleware');
 
-// POST /api/auth/login
+/**
+ * POST /api/auth/login
+ * Normaliza el correo, busca una cuenta activa, compara el hash bcrypt y genera
+ * un JWT con identidad y rol. Usa un mensaje genérico para no revelar cuentas.
+ */
 const login = async (req, res) => {
   const { correo, contrasena } = req.body;
   if (responderErrores(res, [
@@ -65,7 +69,11 @@ const login = async (req, res) => {
   }
 };
 
-// POST /api/auth/recuperar-contrasena
+/**
+ * POST /api/auth/recuperar-contrasena
+ * Genera un token temporal de un solo uso y solicita su envío por correo. La
+ * respuesta pública es idéntica exista o no la cuenta para impedir enumeración.
+ */
 const recuperarContrasena = async (req, res) => {
   const { correo } = req.body;
   if (correo && !correoInstitucional(correo)) {
@@ -121,7 +129,11 @@ const recuperarContrasena = async (req, res) => {
   }
 };
 
-// POST /api/auth/restablecer-contrasena
+/**
+ * POST /api/auth/restablecer-contrasena
+ * Verifica vigencia y uso del token, valida la nueva contraseña, almacena el
+ * hash bcrypt e invalida el token para que no pueda reutilizarse.
+ */
 const restablecerContrasena = async (req, res) => {
   const { token, nueva_contrasena } = req.body;
   if (nueva_contrasena && !contrasenaSegura(nueva_contrasena)) {

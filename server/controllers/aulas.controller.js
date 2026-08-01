@@ -1,9 +1,13 @@
 // Operaciones de aulas, disponibilidad y equipamiento sobre SQL Server.
 const sequelize = require('../database');
 const { QueryTypes } = require('sequelize');
-const { enteroPositivo, responderErrores, responderErrorInterno } = require('../utils/validation');
+const { enteroPositivo, rangoInstitucionalValido, responderErrores, responderErrorInterno } = require('../utils/validation');
 
-// GET /api/aulas
+/**
+ * GET /api/aulas
+ * Lee filtros opcionales desde la URL, consulta las aulas con parámetros seguros
+ * y agrega un resumen del equipamiento asociado a cada espacio.
+ */
 const obtenerAulas = async (req, res) => {
   const { tipo, estado, capacidad_min } = req.query;
   try {
@@ -36,7 +40,11 @@ const obtenerAulas = async (req, res) => {
   }
 };
 
-// GET /api/aulas/:id
+/**
+ * GET /api/aulas/:id
+ * Busca un aula concreta y luego consulta su equipamiento. Devuelve 404 cuando
+ * el identificador no existe, en lugar de responder con un objeto incompleto.
+ */
 const obtenerAulaPorId = async (req, res) => {
   const { id } = req.params;
   try {
@@ -65,12 +73,20 @@ const obtenerAulaPorId = async (req, res) => {
   }
 };
 
-// GET /api/aulas/disponibilidad
+/**
+ * GET /api/aulas/disponibilidad
+ * Exige fecha y rango horario, ejecuta el procedimiento institucional de
+ * disponibilidad y devuelve únicamente espacios compatibles con los filtros.
+ */
 const consultarDisponibilidad = async (req, res) => {
   const { fecha, hora_inicio, hora_fin, capacidad_min, tipo } = req.query;
 
   if (!fecha || !hora_inicio || !hora_fin) {
     return res.status(400).json({ mensaje: 'fecha, hora_inicio y hora_fin son requeridos' });
+  }
+  // La consulta de disponibilidad aplica la misma jornada que altas y reservas.
+  if (!rangoInstitucionalValido(hora_inicio, hora_fin)) {
+    return res.status(422).json({ mensaje: 'El horario debe quedar dentro de 08:00–11:30, 13:00–17:00 o 18:00–21:30.' });
   }
 
   try {
@@ -98,7 +114,11 @@ const consultarDisponibilidad = async (req, res) => {
   }
 };
 
-// POST /api/aulas
+/**
+ * POST /api/aulas
+ * Valida nombre, sede, piso, capacidad, tipo y descripción; evita duplicados
+ * por nombre/sede y crea el registro con estado inicial disponible.
+ */
 const crearAula = async (req, res) => {
   const { nombre, edificio, piso, capacidad, tipo, descripcion } = req.body;
   if (responderErrores(res, [
@@ -144,7 +164,11 @@ const crearAula = async (req, res) => {
   }
 };
 
-// PUT /api/aulas/:id
+/**
+ * PUT /api/aulas/:id
+ * Comprueba cada campo enviado, confirma que el aula existe y actualiza solo
+ * los valores proporcionados mediante COALESCE y parámetros de Sequelize.
+ */
 const actualizarAula = async (req, res) => {
   const { id } = req.params;
   const { nombre, edificio, piso, capacidad, tipo, descripcion, estado } = req.body;
@@ -189,7 +213,11 @@ const actualizarAula = async (req, res) => {
   }
 };
 
-// PATCH /api/aulas/:id/equipamiento
+/**
+ * PATCH /api/aulas/:id/equipamiento
+ * Sustituye la relación aula-equipamiento. Antes limita cantidad de elementos,
+ * identificadores y unidades para evitar datos corruptos o cargas abusivas.
+ */
 const actualizarEquipamiento = async (req, res) => {
   const { id } = req.params;
   const { equipamiento } = req.body;
@@ -238,7 +266,10 @@ const actualizarEquipamiento = async (req, res) => {
   }
 };
 
-// GET /api/aulas/equipamiento
+/**
+ * GET /api/aulas/equipamiento
+ * Entrega el catálogo que alimenta los selectores del formulario administrativo.
+ */
 const obtenerEquipamiento = async (req, res) => {
   try {
     const equipamiento = await sequelize.query(

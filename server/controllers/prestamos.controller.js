@@ -1,9 +1,14 @@
 // Flujo temporal de solicitud, revisión y cancelación de préstamos de espacios.
 const sequelize = require('../database');
 const { QueryTypes } = require('sequelize');
-const { enteroPositivo, fechaNoPasada, rangoHorarioValido, responderErrores, responderErrorInterno } = require('../utils/validation');
+const { enteroPositivo, fechaNoPasada, rangoInstitucionalValido, textoEntre, responderErrores, responderErrorInterno } = require('../utils/validation');
+const { evaluarFecha } = require('../domain/calendario-institucional');
 
-// GET /api/prestamos
+/**
+ * GET /api/prestamos
+ * Filtra préstamos según la consulta y limita la visibilidad del docente a sus
+ * propias solicitudes; administradores y coordinación conservan vista global.
+ */
 const obtenerPrestamos = async (req, res) => {
   const { estado, id_aula, id_solicitante, fecha_inicio, fecha_fin } = req.query;
 
@@ -47,7 +52,10 @@ const obtenerPrestamos = async (req, res) => {
   }
 };
 
-// GET /api/prestamos/:id
+/**
+ * GET /api/prestamos/:id
+ * Recupera una solicitud concreta y comprueba que el usuario tenga derecho a verla.
+ */
 const obtenerPrestamoPorId = async (req, res) => {
   const { id } = req.params;
   try {
@@ -82,18 +90,23 @@ const obtenerPrestamoPorId = async (req, res) => {
   }
 };
 
-// POST /api/prestamos - Docente, coordinador, admin
+/**
+ * POST /api/prestamos
+ * Valida aula, fecha, horario y motivo; aplica el calendario institucional,
+ * detecta conflictos y registra la solicitud inicialmente como pendiente.
+ */
 const crearPrestamo = async (req, res) => {
   const { id_aula, fecha_uso, hora_inicio, hora_fin, motivo } = req.body;
+  const estadoFecha = fecha_uso ? evaluarFecha(fecha_uso) : null;
   if (responderErrores(res, [
     id_aula && !enteroPositivo(id_aula) && 'Debe seleccionar un aula válida.',
     fecha_uso && !fechaNoPasada(fecha_uso) && 'La fecha debe ser válida y no puede estar en el pasado.',
-    hora_inicio && hora_fin && !rangoHorarioValido(hora_inicio, hora_fin) && 'La hora final debe ser posterior a la hora inicial.',
-    motivo && motivo.length < 10 && 'El motivo debe explicar la actividad con al menos 10 caracteres.',
-    motivo && motivo.length > 500 && 'El motivo no puede superar 500 caracteres.'
+    hora_inicio && hora_fin && !rangoInstitucionalValido(hora_inicio, hora_fin) && 'El horario debe quedar dentro de 08:00–11:30, 13:00–17:00 o 18:00–21:30.',
+    motivo !== undefined && !textoEntre(motivo, 10, 500) && 'El motivo debe ser texto de 10 a 500 caracteres válidos.',
+    estadoFecha && !estadoFecha.disponible && `La fecha no admite reservas: ${estadoFecha.motivo}.`
   ])) return;
 
-  if (!id_aula || !fecha_uso || !hora_inicio || !hora_fin || !motivo) {
+  if (!id_aula || !fecha_uso || !hora_inicio || !hora_fin || typeof motivo !== 'string') {
     return res.status(400).json({ mensaje: 'id_aula, fecha_uso, hora_inicio, hora_fin y motivo son requeridos' });
   }
 
@@ -137,7 +150,11 @@ const crearPrestamo = async (req, res) => {
   }
 };
 
-// PATCH /api/prestamos/:id/revisar - Solo admin y coordinador
+/**
+ * PATCH /api/prestamos/:id/revisar
+ * Permite aprobar o rechazar una solicitud pendiente. Al aprobar, repite la
+ * detección de conflictos para cubrir cambios ocurridos durante la espera.
+ */
 const revisarPrestamo = async (req, res) => {
   const { id } = req.params;
   const { estado, justificacion_revision } = req.body;
@@ -213,7 +230,10 @@ const revisarPrestamo = async (req, res) => {
   }
 };
 
-// PATCH /api/prestamos/:id/cancelar - El propio solicitante
+/**
+ * PATCH /api/prestamos/:id/cancelar
+ * Cancela sin borrar historial y verifica propiedad, rol y estado anterior.
+ */
 const cancelarPrestamo = async (req, res) => {
   const { id } = req.params;
 

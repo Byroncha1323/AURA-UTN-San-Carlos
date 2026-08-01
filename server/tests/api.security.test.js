@@ -1,11 +1,10 @@
+// Pruebas integrales: levantan la API en un puerto temporal y simulan peticiones reales.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
 
 process.env.DEMO_MODE = 'true';
 process.env.JWT_SECRET = 'integration-test-secret-with-sufficient-length';
-process.env.DEMO_ADMIN_EMAIL = 'test.admin@utn.ac.cr';
-process.env.DEMO_ADMIN_PASSWORD = 'TestOnly!Password2026';
 const app = require('../server');
 
 let server;
@@ -13,6 +12,7 @@ let base;
 let token;
 
 test.before(async () => {
+  // El puerto 0 pide al sistema operativo un puerto libre para no chocar con la demo.
   await new Promise((resolve) => {
     server = app.listen(0, '127.0.0.1', () => {
       base = `http://127.0.0.1:${server.address().port}`;
@@ -22,13 +22,14 @@ test.before(async () => {
   const response = await fetch(`${base}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ correo: process.env.DEMO_ADMIN_EMAIL, contrasena: process.env.DEMO_ADMIN_PASSWORD })
+    body: JSON.stringify({ correo: 'admin@utn.ac.cr', contrasena: 'AdminUTN#2026' })
   });
   token = (await response.json()).token;
 });
 
 test.after(() => new Promise((resolve) => server.close(resolve)));
 
+// AUTENTICACIÓN: ninguna ruta privada funciona sin una identidad JWT válida.
 test('protege los recursos sin token', async () => {
   const response = await fetch(`${base}/api/aulas`);
   assert.equal(response.status, 401);
@@ -42,6 +43,7 @@ test('emite JWT válido y permite consultar el inventario real', async () => {
   assert.equal(data.length, 37);
 });
 
+// CABECERAS Y CORS: el navegador recibe defensas y solo acepta orígenes permitidos.
 test('publica encabezados defensivos', async () => {
   const response = await fetch(`${base}/`);
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
@@ -54,6 +56,7 @@ test('rechaza orígenes CORS no autorizados', async () => {
   assert.equal(response.status, 403);
 });
 
+// VALIDACIÓN DE NEGOCIO: entradas incorrectas se rechazan antes de cambiar datos.
 test('valida datos antes de modificar el modo demostrativo', async () => {
   const response = await fetch(`${base}/api/aulas`, {
     method: 'POST',
@@ -63,6 +66,85 @@ test('valida datos antes de modificar el modo demostrativo', async () => {
   assert.equal(response.status, 422);
 });
 
+// CALENDARIO: la API y el formulario comparten feriados, cierres y fechas válidas.
+test('publica el calendario oficial y rechaza reservas en un feriado', async () => {
+  const calendario = await fetch(`${base}/api/calendario/institucional`);
+  const datos = await calendario.json();
+  assert.equal(calendario.status, 200);
+  assert.equal(datos.version, 'V.3');
+
+  const reserva = await fetch(`${base}/api/prestamos`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      id_aula: 1,
+      fecha_uso: '2026-08-15',
+      hora_inicio: '08:00',
+      hora_fin: '10:00',
+      motivo: 'Actividad académica institucional'
+    })
+  });
+  assert.equal(reserva.status, 422);
+  assert.match((await reserva.json()).mensaje, /Día de la Madre/i);
+});
+
+// FUZZING BÁSICO: símbolos visibles se guardan como texto y tipos peligrosos se rechazan.
+test('tolera arrobas, comillas, HTML y Unicode sin ejecutar ni dañar el servidor', async () => {
+  const motivo = '@@@ <script>alert("x")</script> reunión "AURA" ñ 😀';
+  const response = await fetch(`${base}/api/prestamos`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id_aula: 2, fecha_uso: '2026-08-11', hora_inicio: '08:00', hora_fin: '10:00', motivo })
+  });
+  assert.equal(response.status, 201);
+
+  const consulta = await fetch(`${base}/api/prestamos`, { headers: { Authorization: `Bearer ${token}` } });
+  const prestamos = await consulta.json();
+  assert.equal(prestamos.some((item) => item.motivo === motivo), true);
+});
+
+test('rechaza tipos incorrectos, fecha imposible, hora dañada y reserva duplicada', async () => {
+  const casos = [
+    { id_aula: 1, fecha_uso: '2026-13-40', hora_inicio: '08:00', hora_fin: '10:00', motivo: 'Motivo suficientemente largo' },
+    { id_aula: 1, fecha_uso: '2026-08-12', hora_inicio: '@@:@@', hora_fin: '10:00', motivo: 'Motivo suficientemente largo' },
+    { id_aula: 1, fecha_uso: '2026-08-12', hora_inicio: '11:00', hora_fin: '13:30', motivo: 'No debe atravesar el receso institucional' },
+    { id_aula: 1, fecha_uso: '2026-08-12', hora_inicio: '08:00', hora_fin: '10:00', motivo: { texto: 'objeto inválido' } },
+    { id_aula: 2, fecha_uso: '2026-08-11', hora_inicio: '08:30', hora_fin: '09:30', motivo: 'Intenta duplicar una reserva existente' }
+  ];
+  for (const body of casos) {
+    const response = await fetch(`${base}/api/prestamos`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    assert.equal(response.status, 422);
+  }
+});
+
+// RESILIENCIA: objetos profundos y concurrencia no deben detener el proceso de Node.
+test('rechaza estructuras demasiado profundas sin caerse', async () => {
+  const body = {};
+  let cursor = body;
+  for (let index = 0; index < 30; index += 1) {
+    cursor.nivel = {};
+    cursor = cursor.nivel;
+  }
+  const response = await fetch(`${base}/api/aulas`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  assert.equal(response.status, 422);
+  assert.match((await response.json()).mensaje, /estructura/i);
+});
+
+test('responde correctamente bajo solicitudes concurrentes de lectura', async () => {
+  const responses = await Promise.all(Array.from({ length: 50 }, () =>
+    fetch(`${base}/api/calendario/institucional`)));
+  assert.equal(responses.every((response) => response.status === 200), true);
+});
+
+// AUTORIZACIÓN: una firma válida no sustituye el permiso exigido por cada rol.
 test('rechaza tokens manipulados con estado 401', async () => {
   const response = await fetch(`${base}/api/aulas`, {
     headers: { Authorization: 'Bearer token.invalido.firma' }
@@ -84,6 +166,7 @@ test('aplica control de rol al revisar préstamos', async () => {
   assert.equal(response.status, 403);
 });
 
+// REGLAS DE ESTADO: protege cuentas, ediciones y transiciones del flujo operativo.
 test('impide que el administrador desactive su propia cuenta', async () => {
   const response = await fetch(`${base}/api/usuarios/1/estado`, {
     method: 'PATCH',
@@ -117,7 +200,7 @@ test('actualiza y cancela una asignación', async () => {
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       id_aula: 19, id_periodo: 1, id_docente: 3, nombre_grupo: 'ITI-524',
-      dia_semana: 'Lunes', hora_inicio: '17:00', hora_fin: '20:00', observaciones: 'Verificado'
+      dia_semana: 'Lunes', hora_inicio: '18:00', hora_fin: '21:30', observaciones: 'Verificado'
     })
   });
   assert.equal(actualizacion.status, 200);
@@ -139,6 +222,7 @@ test('permite rechazar un préstamo pendiente', async () => {
   assert.equal(response.status, 200);
 });
 
+// LÍMITE DE CARGA: Express corta cuerpos abusivos antes de procesarlos en memoria.
 test('rechaza cuerpos mayores al límite institucional', async () => {
   const response = await fetch(`${base}/api/aulas`, {
     method: 'POST',

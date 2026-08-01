@@ -7,9 +7,10 @@
     "dev": "vite",
     "dev:api": "npm --prefix server run dev",
     "build": "vite build",
+    "audit:comments": "node tools/audit-comments.cjs",
     "lint": "eslint .",
     "test": "npm --prefix server test",
-    "check": "npm run lint && npm run build && npm test",
+    "check": "npm run audit:comments && npm run lint && npm run build && npm test",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -19,7 +19,8 @@ conflictos y dar trazabilidad a asignaciones y préstamos.
 6. Enseñe usuarios y permisos; destaque que cada operación se vuelve a autorizar
    en el servidor.
 7. Genere un reporte, expórtelo en CSV y muestre la opción de impresión PDF.
-8. Cierre con calidad: ESLint, compilación y 20 pruebas automatizadas aprobadas.
+8. Muestre Calendario: elija una fecha, explique los cierres V.3 y las jornadas 08:00–11:30, 13:00–17:00 y 18:00–21:30; luego seleccione un aula.
+9. Cierre con calidad: auditor de comentarios, ESLint, compilación y 43 pruebas automatizadas aprobadas.
 
 ## Arquitectura que conviene explicar
 
@@ -41,14 +42,15 @@ conflictos y dar trazabilidad a asignaciones y préstamos.
 - Capa 8: no compartir contraseñas, no prestar sesiones, verificar al solicitante,
   revisar los datos antes de aprobar y cerrar sesión en equipos compartidos.
 
-## Acceso de demostración
+## Credenciales exclusivas de demostración
 
-`INICIAR-DEMO.bat` genera credenciales temporales y las muestra en la terminal.
-No se publican contraseñas en el repositorio. La aplicación se abre en
-`http://127.0.0.1:5173/`.
+- Correo: `admin@utn.ac.cr`
+- Contraseña: `AdminUTN#2026`
+- URL: `http://127.0.0.1:5173/`
 
-Una instalación real debe definir secretos únicos, HTTPS, respaldo de SQL Server,
-SMTP institucional, monitoreo y orígenes CORS definitivos.
+Estas credenciales no deben reutilizarse en producción. Una instalación real debe
+definir secretos únicos, HTTPS, respaldo de SQL Server, SMTP institucional,
+monitoreo y orígenes CORS definitivos.
 
 ## Preguntas probables
 

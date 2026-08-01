@@ -6,7 +6,9 @@ const { Sequelize } = require('sequelize');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
+// SQL Server acepta "SERVIDOR\\INSTANCIA"; aquí se separan ambos valores.
 const [dbHost, dbInstance] = (process.env.DB_SERVER || '').split('\\').filter(Boolean);
+// Sequelize centraliza la conexión y obliga a usar parámetros en las consultas.
 const sequelize = new Sequelize({
   dialect: 'mssql',
   host: dbHost,
@@ -23,6 +25,7 @@ const sequelize = new Sequelize({
   }
 });
 
+// Comprueba la conexión una vez durante el arranque y comunica el resultado.
 const conectar = async () => {
   try {
     await sequelize.authenticate();

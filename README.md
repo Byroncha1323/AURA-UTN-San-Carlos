@@ -10,12 +10,17 @@ Integrador I y Desarrollo de Software I.
 
 - Autenticación segura mediante correo, contraseña cifrada con bcrypt y JWT.
 - Acceso diferenciado para administrador, coordinador y docente.
+- Módulo unificado de “Reservas y Aulas” con calendario e inventario en dos pestañas.
 - Registro, consulta, filtrado y actualización de aulas y equipamiento.
 - Gestión de asignaciones académicas por periodo, docente, día y horario.
 - Solicitud, aprobación, rechazo y cancelación de préstamos temporales.
+- Calendario de reservas tipo Booking con selección mensual, horarios guiados, sedes y aulas disponibles.
+- Jornadas institucionales de San Carlos protegidas en interfaz, API y SQL: 08:00–11:30, 13:00–17:00 y 18:00–21:30.
+- Bloqueo de domingos, feriados y cierres según el Calendario Institucional UTN 2026 V.3.
 - Validación de conflictos y consulta de disponibilidad de aulas.
 - Administración de usuarios, docentes, roles y estados.
 - Notificaciones de cambios en las solicitudes.
+- Listas administrativas imprimibles como PDF sin menús, filtros ni botones de edición.
 - Reportes de uso, asignaciones, préstamos y disponibilidad, con exportación CSV e impresión PDF.
 - Interfaz adaptable a computadoras, tabletas y teléfonos.
 
@@ -88,9 +93,8 @@ npm run dev:api
 npm run dev
 ```
 
-`INICIAR-DEMO.bat` genera una cuenta y una contraseña temporal y las muestra en
-la terminal. El modo demostrativo conserva los cambios solamente mientras la API
-esté encendida.
+Ingrese con `admin@utn.ac.cr` y `AdminUTN#2026`. El modo demostrativo conserva
+los cambios solamente mientras la API esté encendida.
 
 1. Instale las dependencias del frontend:
 
@@ -144,9 +148,12 @@ procedimientos almacenados, catálogos y una cuenta inicial.
 Para una demostración sin modificar SQL Server, establezca `DEMO_MODE=true`. En ese
 modo los datos existen solamente en memoria y se reinician al detener la API.
 
-Las credenciales demostrativas se generan localmente y no se publican en el
-repositorio. Para un entorno institucional, cree cuentas mediante un proceso de
-alta controlado y mantenga los secretos fuera del control de versiones.
+Credenciales de demostración:
+
+- Correo: `admin@utn.ac.cr`
+- Contraseña: `AdminUTN#2026`
+
+La contraseña inicial debe cambiarse antes de usar un entorno institucional.
 
 ## Verificación
 
@@ -154,9 +161,21 @@ alta controlado y mantenga los secretos fuera del control de versiones.
 npm run check
 ```
 
+Para consultar vulnerabilidades conocidas en las dependencias de producción:
+
+```bash
+npm audit --omit=dev
+npm --prefix server audit --omit=dev
+```
+
 El comando único ejecuta ESLint, genera el paquete de producción y corre las
-20 pruebas automatizadas de validación, autenticación, autorización, edición,
+43 pruebas automatizadas de calendario, jornadas, interfaz, ortografía, PDF, validación, autenticación, autorización, edición,
 encabezados HTTP, CORS, límites de carga y configuración segura.
+
+Antes de esas etapas también ejecuta `audit:comments`. Este auditor recorre las
+fuentes propias del frontend y backend y falla si encuentra una función declarada
+sin una explicación inmediata. Las dependencias externas no se modifican ni se
+contabilizan porque pertenecen a sus respectivos autores.
 
 ## Lista de control antes de producción
 

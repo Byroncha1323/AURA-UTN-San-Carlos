@@ -5,9 +5,12 @@
 const sequelize = require('../database');
 const { QueryTypes } = require('sequelize');
 
+// Escucha el final de cada escritura y guarda quién hizo qué y sobre cuál recurso.
 const auditarMutaciones = (req, res, next) => {
+  // Las consultas GET no modifican datos y por eso no generan una entrada.
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
   res.on('finish', async () => {
+    // No se auditan peticiones anónimas ni operaciones que terminaron con error.
     if (!req.usuario || res.statusCode >= 400) return;
     try {
       await sequelize.query(

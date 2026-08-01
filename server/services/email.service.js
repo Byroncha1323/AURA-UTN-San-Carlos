@@ -1,6 +1,7 @@
 // Envía el enlace temporal de recuperación usando el SMTP institucional configurado.
 const nodemailer = require('nodemailer');
 
+// Crea el transporte solo al enviar, usando las variables SMTP del entorno.
 const enviarRecuperacion = async ({ correo, nombre, token }) => {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, FRONTEND_URL } = process.env;
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASSWORD) {

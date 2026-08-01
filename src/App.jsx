@@ -7,12 +7,20 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import api from "./api/api";
+import ReservationCalendar from "./components/ReservationCalendar";
+import {
+  describirHoraInicio,
+  horarioInstitucionalValido,
+  HORAS_INICIO,
+  obtenerHorasFin,
+  sugerirHoraFin,
+} from "./utils/calendar";
 import "./index.css";
 
 // Menú central: el primer valor es la ruta interna, seguido del texto y el icono.
 const modules = [
   ["dashboard", "Resumen", "▦"],
-  ["aulas", "Aulas", "⌂"],
+  ["calendario", "Reservas y Aulas", "▤"],
   ["asignaciones", "Asignaciones", "▣"],
   ["prestamos", "Préstamos", "↔"],
   ["usuarios", "Usuarios", "♙"],
@@ -89,6 +97,9 @@ const emptyForms = {
 
 // Traducciones para presentar nombres técnicos de la API en español natural.
 const nombresVisibles = {
+  descripcion: "Descripción",
+  telefono: "Teléfono",
+  correo: "Correo institucional",
   prestamos: "Préstamos",
   contrasena: "Contraseña",
   dia_semana: "Día de la semana",
@@ -102,18 +113,27 @@ const nombresVisibles = {
   nombre_grupo: "Grupo",
 };
 
+// Convierte una clave técnica como "hora_inicio" en un texto entendible.
 const title = (value = "") =>
   nombresVisibles[value] ||
   value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-const display = (value) => {
+// Evita celdas vacías y traduce valores internos usados por la base de datos.
+const display = (value, key = "") => {
   if (value === null || value === undefined || value === "") {
     return "—";
+  }
+
+  // Las fechas se muestran en el orden habitual de Costa Rica: día/mes/año.
+  if (key === "fecha_uso" && /^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
+    const [year, month, day] = String(value).split("-");
+    return `${day}/${month}/${year}`;
   }
 
   return String(value).replace("sala_reunion", "Sala de reuniones");
 };
 
+// Quita mayúsculas y tildes para comparar búsquedas sin exigir escritura exacta.
 const normalizar = (value = "") =>
   String(value)
     .trim()
@@ -121,6 +141,7 @@ const normalizar = (value = "") =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
+// Genera AAAA-MM-DD usando la zona horaria local, sin desplazar el día por UTC.
 const fechaLocal = (date) => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -129,6 +150,7 @@ const fechaLocal = (date) => {
   return `${year}-${month}-${day}`;
 };
 
+// Recupera la sesión guardada. Si está dañada, limpia el navegador con seguridad.
 const leerUsuarioGuardado = () => {
   try {
     return JSON.parse(localStorage.getItem("usuario") || "null");
@@ -174,9 +196,9 @@ const validarFormulario = (kind, form, editing = false) => {
 
   if (
     ["prestamos", "asignaciones"].includes(kind) &&
-    form.hora_inicio >= form.hora_fin
+    !horarioInstitucionalValido(form.hora_inicio, form.hora_fin)
   ) {
-    errores.push("La hora final debe ser posterior a la inicial.");
+    errores.push("El horario debe quedar dentro de 08:00–11:30, 13:00–17:00 o 18:00–21:30.");
   }
 
   if (
@@ -193,12 +215,14 @@ const validarFormulario = (kind, form, editing = false) => {
   return errores;
 };
 
+/** Pantalla de acceso: envía credenciales y guarda la sesión emitida por la API. */
 function Login({ onLogin }) {
   const [correo, setCorreo] = useState("");
   const [contrasena, setContrasena] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Se ejecuta al pulsar Entrar; nunca decide permisos, solo solicita el JWT.
   const submit = async (event) => {
     event.preventDefault();
     setLoading(true);
@@ -225,6 +249,7 @@ function Login({ onLogin }) {
 
   return (
     <main className="login-shell">
+      {/* IDENTIDAD: presenta institución, sede y propósito antes de solicitar datos. */}
       <section className="login-brand">
         <div className="brand">
           <span>AU</span> AURA
@@ -234,7 +259,7 @@ function Login({ onLogin }) {
           <p className="eyebrow">
             Universidad Técnica Nacional · Sede San Carlos
           </p>
-          <h1>Gestión institucional de aulas.</h1>
+          <h1>Gestión institucional de aulas</h1>
           <p>
             Consulta espacios, administra asignaciones y tramita préstamos para
             la comunidad universitaria de Ciudad Quesada.
@@ -244,6 +269,7 @@ function Login({ onLogin }) {
         <small>Proyecto Integrador ITI-524 · Ciudad Quesada, San Carlos</small>
       </section>
 
+      {/* ACCESO: formulario controlado; React conserva correo, contraseña y error. */}
       <section className="login-panel">
         <form className="login-card" onSubmit={submit}>
           <div className="mobile-brand">AU</div>
@@ -273,6 +299,7 @@ function Login({ onLogin }) {
             />
           </label>
 
+          {/* RETROALIMENTACIÓN: el error queda dentro del formulario y no bloquea la ventana. */}
           {error && <div className="alert error">{error}</div>}
 
           <button className="primary wide" disabled={loading}>
@@ -296,9 +323,10 @@ function Login({ onLogin }) {
   );
 }
 
+/** Resumen inicial con contadores y accesos rápidos a los módulos operativos. */
 function Dashboard({ go, stats, user }) {
   const cards = [
-    ["Aulas registradas", stats.aulas, "aulas"],
+    ["Aulas registradas", stats.aulas, "calendario"],
     ["Asignaciones activas", stats.asignaciones, "asignaciones"],
     ["Préstamos pendientes", stats.prestamos, "prestamos"],
     ["Usuarios activos", stats.usuarios, "usuarios"],
@@ -306,6 +334,7 @@ function Dashboard({ go, stats, user }) {
 
   return (
     <>
+      {/* CABECERA DEL PANEL: contexto de la vista y estado general del servicio. */}
       <div className="page-heading">
         <div>
           <p className="eyebrow">Panel institucional</p>
@@ -318,6 +347,7 @@ function Dashboard({ go, stats, user }) {
         <span className="status">● Sistema activo</span>
       </div>
 
+      {/* INDICADORES: cada tarjeta también funciona como acceso directo al módulo. */}
       <div className="stats">
         {cards.map(([name, value, route]) => (
           <button className="stat-card" key={name} onClick={() => go(route)}>
@@ -328,6 +358,7 @@ function Dashboard({ go, stats, user }) {
         ))}
       </div>
 
+      {/* ORIENTACIÓN: explica el siguiente paso a quien ingresa por primera vez. */}
       <section className="panel welcome">
         <div>
           <p className="eyebrow">AURA</p>
@@ -338,14 +369,18 @@ function Dashboard({ go, stats, user }) {
           </p>
         </div>
 
-        <button className="primary" onClick={() => go("aulas")}>
-          Consultar aulas
+        <button className="primary" onClick={() => go("calendario")}>
+          Reservar o consultar aulas
         </button>
       </section>
     </>
   );
 }
 
+/**
+ * Módulo CRUD reutilizable. "kind" indica si trabaja con aulas, asignaciones,
+ * préstamos o usuarios, evitando repetir cuatro pantallas casi idénticas.
+ */
 function DataModule({ kind, user, onChanged }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -370,6 +405,11 @@ function DataModule({ kind, user, onChanged }) {
   const [disponibilidadFiltro, setDisponibilidadFiltro] = useState("todos");
   const [ahora, setAhora] = useState(new Date());
 
+  // Abre el diálogo estándar del navegador; allí se elige “Guardar como PDF”.
+  // Las reglas @media print ocultan menús, filtros y botones para dejar solo la lista.
+  const imprimirLista = () => window.print();
+
+  // Define qué perfiles ven el botón de crear; la API repite esta comprobación.
   const canCreate =
     kind === "prestamos" ||
     user.rol === "administrador" ||
@@ -380,6 +420,23 @@ function DataModule({ kind, user, onChanged }) {
     (kind === "asignaciones" && user.rol === "coordinador");
   const mostrarAcciones = kind === "prestamos" || puedeEditar;
 
+  // Mantiene inicio y final dentro de la misma jornada al editar formularios administrativos.
+  const actualizarHora = (key, value) => {
+    if (key === "hora_inicio") {
+      const finalesPermitidos = obtenerHorasFin(value);
+      setForm({
+        ...form,
+        hora_inicio: value,
+        hora_fin: finalesPermitidos.includes(form.hora_fin)
+          ? form.hora_fin
+          : sugerirHoraFin(value),
+      });
+      return;
+    }
+    setForm({ ...form, [key]: value });
+  };
+
+  // Actualiza la hora mostrada en aulas sin recargar toda la página.
   useEffect(() => {
     const temporizador = setInterval(() => {
       setAhora(new Date());
@@ -388,6 +445,7 @@ function DataModule({ kind, user, onChanged }) {
     return () => clearInterval(temporizador);
   }, []);
 
+  // Cada cambio de módulo limpia filtros y formularios para evitar datos mezclados.
   useEffect(() => {
     setQuery("");
     setEdificioFiltro("todos");
@@ -397,6 +455,7 @@ function DataModule({ kind, user, onChanged }) {
     setForm(emptyForms[kind]);
   }, [kind]);
 
+  // Consulta el listado principal y, para aulas, también sus movimientos actuales.
   const load = async () => {
     setLoading(true);
     setError("");
@@ -442,12 +501,15 @@ function DataModule({ kind, user, onChanged }) {
     }
   };
 
+  // Carga nuevamente los datos cuando el usuario cambia de módulo.
   useEffect(() => {
     load();
   }, [kind]);
 
+  // Llena los selectores de aulas, docentes y periodos únicamente cuando hacen falta.
   useEffect(() => {
-    const loadCatalogs = async () => {
+  // Descarga catálogos auxiliares usados por los selectores del formulario actual.
+  const loadCatalogs = async () => {
       if (!["asignaciones", "prestamos"].includes(kind)) {
         return;
       }
@@ -492,6 +554,7 @@ function DataModule({ kind, user, onChanged }) {
   ).padStart(2, "0")}`;
   const diaActual = diasSemana[ahora.getDay()];
 
+  // Indica si la hora actual se encuentra dentro de un horario registrado.
   const estaDentroDelHorario = (inicio, fin) => {
     if (!inicio || !fin) {
       return false;
@@ -503,6 +566,7 @@ function DataModule({ kind, user, onChanged }) {
     return horaActual >= horaInicio && horaActual < horaFin;
   };
 
+  // Compara por identificador y, como respaldo, por el nombre que entrega la API.
   const perteneceAlAula = (registro, aula) => {
     const registroId = registro.id_aula ?? registro.aula_id;
 
@@ -528,6 +592,7 @@ function DataModule({ kind, user, onChanged }) {
     );
   };
 
+  // Enriquece cada aula con su estado actual sin modificar el dato original.
   const aulasConDisponibilidad = useMemo(() => {
     if (kind !== "aulas") {
       return rows;
@@ -677,11 +742,13 @@ function DataModule({ kind, user, onChanged }) {
     });
   }, [kind, rows, movimientosAulas, diaActual, fechaActual, horaActual]);
 
+  // Crea una lista única y ordenada para el selector de edificios.
   const edificios = useMemo(() => {
     const lista = rows.map((row) => row.edificio).filter(Boolean);
     return [...new Set(lista)].sort();
   }, [rows]);
 
+  // Aplica búsqueda textual y filtros; esta misma lista es la que se imprime en PDF.
   const filtered = useMemo(() => {
     return aulasConDisponibilidad.filter((row) => {
       const coincideBusqueda = JSON.stringify(row)
@@ -708,6 +775,7 @@ function DataModule({ kind, user, onChanged }) {
     kind,
   ]);
 
+  // Conserva el conjunto usado por los contadores superiores del inventario.
   const aulasDelEdificio = useMemo(() => {
     if (kind !== "aulas") {
       return [];
@@ -718,7 +786,9 @@ function DataModule({ kind, user, onChanged }) {
     );
   }, [kind, aulasConDisponibilidad, edificioFiltro]);
 
+  // Cuenta cada estado para dar una lectura rápida antes de revisar la tabla.
   const resumenAulas = useMemo(() => {
+    // Cuenta un estado ignorando diferencias de mayúsculas y tildes.
     const contar = (estado) =>
       aulasDelEdificio.filter(
         (aula) => normalizar(aula.disponibilidad) === normalizar(estado),
@@ -733,6 +803,7 @@ function DataModule({ kind, user, onChanged }) {
     };
   }, [aulasDelEdificio]);
 
+  // Valida el formulario y decide entre crear (POST) o editar (PUT).
   const save = async (event) => {
     event.preventDefault();
     setError("");
@@ -766,6 +837,7 @@ function DataModule({ kind, user, onChanged }) {
     }
   };
 
+  // Copia una fila al formulario para que pueda modificarse sin tocar el original.
   const startEdit = (row) => {
     const id = row.id_aula || row.id_asignacion || row.id_usuario;
     const editable = Object.fromEntries(
@@ -782,6 +854,7 @@ function DataModule({ kind, user, onChanged }) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  // Centraliza acciones especiales: aprobar, rechazar, cancelar, activar o desactivar.
   const changeStatus = async (row, action) => {
     try {
       if (kind === "asignaciones" && action === "cancelar") {
@@ -828,6 +901,7 @@ function DataModule({ kind, user, onChanged }) {
     }
   };
 
+  // Devuelve la clase visual correspondiente a cada estado operativo.
   const claseBadge = (key, value) => {
     if (!["estado", "disponibilidad"].includes(key)) {
       return "";
@@ -836,6 +910,7 @@ function DataModule({ kind, user, onChanged }) {
     return `badge ${normalizar(value).replaceAll(" ", "-")}`;
   };
 
+  // React necesita una clave estable; se usa el identificador propio de cada módulo.
   const rowKey = (row, index) =>
     row.id_aula ||
     row.id_asignacion ||
@@ -845,11 +920,14 @@ function DataModule({ kind, user, onChanged }) {
 
   return (
     <>
-      <div className="page-heading">
+      {/* CABECERA CRUD: nombre, cantidad filtrada y apertura/cierre del formulario. */}
+      <div className="page-heading print-hidden">
         <div>
           <p className="eyebrow">Administración</p>
           <h1>{title(kind)}</h1>
-          <p className="muted">{filtered.length} registros encontrados</p>
+          <p className="muted">
+            {filtered.length} {filtered.length === 1 ? "registro encontrado" : "registros encontrados"}
+          </p>
         </div>
 
         {canCreate && (
@@ -872,8 +950,9 @@ function DataModule({ kind, user, onChanged }) {
         )}
       </div>
 
+      {/* FORMULARIO DINÁMICO: los campos cambian según aulas, asignaciones, préstamos o usuarios. */}
       {open && (
-        <form className="panel form-grid" onSubmit={save}>
+        <form className="panel form-grid print-hidden" onSubmit={save}>
           {Object.entries(form)
             .filter(([key]) => !(editingId && key === "contrasena"))
             .map(([key, value]) => (
@@ -980,6 +1059,18 @@ function DataModule({ kind, user, onChanged }) {
                     </option>
                   ))}
                 </select>
+              ) : key === "hora_inicio" ? (
+                <select value={value} onChange={(event) => actualizarHora(key, event.target.value)} required>
+                  {HORAS_INICIO.map((hora) => (
+                    <option value={hora} key={hora}>{describirHoraInicio(hora)}</option>
+                  ))}
+                </select>
+              ) : key === "hora_fin" ? (
+                <select value={value} onChange={(event) => actualizarHora(key, event.target.value)} required>
+                  {obtenerHorasFin(form.hora_inicio).map((hora) => (
+                    <option value={hora} key={hora}>{hora}</option>
+                  ))}
+                </select>
               ) : (
                 <input
                   type={
@@ -1013,16 +1104,23 @@ function DataModule({ kind, user, onChanged }) {
             </label>
             ))}
 
+          {/* Recordatorio visible para que personal administrativo no tenga que memorizar las jornadas. */}
+          {["prestamos", "asignaciones"].includes(kind) && (
+            <p className="schedule-help">Jornadas permitidas: 08:00–11:30 · 13:00–17:00 · 18:00–21:30</p>
+          )}
+
           <button className="primary">
             {editingId ? "Guardar cambios" : "Guardar"}
           </button>
         </form>
       )}
 
-      {error && <div className="alert error">{error}</div>}
+      {/* ERROR OPERATIVO: muestra la respuesta de validación o conexión sin perder los datos. */}
+      {error && <div className="alert error print-hidden">{error}</div>}
 
+      {/* RESUMEN DE AULAS: solo el inventario necesita contadores por disponibilidad. */}
       {kind === "aulas" && (
-        <section className="aulas-resumen">
+        <section className="aulas-resumen print-hidden">
           <article className="aula-kpi">
             <span>Total</span>
             <strong>{resumenAulas.total}</strong>
@@ -1050,13 +1148,22 @@ function DataModule({ kind, user, onChanged }) {
         </section>
       )}
 
-      <section className="panel">
-        <div className="toolbar aulas-toolbar">
+      {/* LISTADO: agrupa búsqueda, filtros, PDF, estado de carga y tabla de resultados. */}
+      <section className="panel printable-list">
+        {/* Título exclusivo del PDF: en pantalla se oculta para no repetir el encabezado. */}
+        <div className="print-only print-list-title">
+          <p>AURA · UTN Sede San Carlos</p>
+          <h1>Lista de {title(kind).toLocaleLowerCase("es-CR")}</h1>
+          <small>{filtered.length} registros · generado {new Date().toLocaleString("es-CR")}</small>
+        </div>
+
+        {/* HERRAMIENTAS: filtran la misma colección que se ve y se exporta. */}
+        <div className="toolbar aulas-toolbar print-hidden">
           <input
             className="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={`Buscar en ${kind}…`}
+            placeholder={`Buscar en ${title(kind).toLocaleLowerCase("es-CR")}…`}
           />
 
           {kind === "aulas" && (
@@ -1093,14 +1200,18 @@ function DataModule({ kind, user, onChanged }) {
           )}
 
           <button onClick={load}>Actualizar</button>
+          <button onClick={imprimirLista} disabled={loading || !filtered.length}>
+            Guardar lista en PDF
+          </button>
         </div>
 
         {kind === "aulas" && (
-          <p className="availability-time">
-            Disponibilidad calculada para {diaActual}, {horaActual}
+          <p className="availability-time print-hidden">
+            Disponibilidad calculada para {diaActual.toLocaleLowerCase("es-CR")}, {horaActual}
           </p>
         )}
 
+        {/* ESTADOS EXCLUYENTES: carga, lista vacía o tabla; nunca se superponen. */}
         {loading ? (
           <div className="empty">Cargando información…</div>
         ) : filtered.length === 0 ? (
@@ -1116,7 +1227,8 @@ function DataModule({ kind, user, onChanged }) {
                     <th key={key}>{title(key)}</th>
                   ))}
 
-                  {mostrarAcciones && <th>Acciones</th>}
+                  {/* Los controles administrativos sirven en pantalla, no en el PDF. */}
+                  {mostrarAcciones && <th className="print-hidden">Acciones</th>}
                 </tr>
               </thead>
 
@@ -1130,13 +1242,14 @@ function DataModule({ kind, user, onChanged }) {
                         className={key === "detalle" ? "aula-detail" : ""}
                       >
                         <span className={claseBadge(key, row[key])}>
-                          {display(row[key])}
+                          {display(row[key], key)}
                         </span>
                       </td>
                     ))}
 
+                    {/* ACCIONES POR FILA: se muestran únicamente cuando rol y módulo lo permiten. */}
                     {mostrarAcciones && (
-                      <td data-label="Acciones">
+                      <td className="print-hidden" data-label="Acciones">
                         {puedeEditar && kind !== "prestamos" && (
                           <button
                             className="mini"
@@ -1210,11 +1323,47 @@ function DataModule({ kind, user, onChanged }) {
   );
 }
 
+/**
+ * Une la reserva por calendario y el inventario de aulas bajo una sola opción
+ * del menú. Así la persona no tiene que adivinar en cuál pantalla comenzar.
+ */
+function ReservationsHub({ user, onChanged }) {
+  const [vista, setVista] = useState("calendario");
+
+  return (
+    <>
+      {/* Estas pestañas cambian de vista sin recargar ni perder la sesión. */}
+      <nav className="reservation-tabs print-hidden" aria-label="Reservas y Aulas">
+        <button
+          className={vista === "calendario" ? "active" : ""}
+          onClick={() => setVista("calendario")}
+        >
+          Calendario y Reserva
+        </button>
+        <button
+          className={vista === "inventario" ? "active" : ""}
+          onClick={() => setVista("inventario")}
+        >
+          Inventario de Aulas
+        </button>
+      </nav>
+
+      {vista === "calendario" ? (
+        <ReservationCalendar onCreated={onChanged} />
+      ) : (
+        <DataModule kind="aulas" user={user} onChanged={onChanged} />
+      )}
+    </>
+  );
+}
+
+/** Consulta reportes, permite exportarlos como CSV e imprimirlos como PDF. */
 function Reports() {
   const [type, setType] = useState("uso-aulas");
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
 
+  // Solicita a la API el reporte actualmente seleccionado.
   const run = async () => {
     try {
       const { data } = await api.get(`/reportes/${type}`);
@@ -1225,6 +1374,7 @@ function Reports() {
     }
   };
 
+  // Escapa comillas y descarga el reporte como CSV compatible con Excel.
   const csv = () => {
     if (!rows.length) {
       return;
@@ -1248,6 +1398,7 @@ function Reports() {
 
   return (
     <>
+      {/* CABECERA ANALÍTICA: separa los reportes de las operaciones CRUD. */}
       <div className="page-heading">
         <div>
           <p className="eyebrow">Análisis</p>
@@ -1256,6 +1407,7 @@ function Reports() {
         </div>
       </div>
 
+      {/* CONTROLES: el usuario elige el reporte y luego decide CSV o PDF. */}
       <section className="panel report-controls">
         <select value={type} onChange={(event) => setType(event.target.value)}>
           <option value="uso-aulas">Uso de aulas</option>
@@ -1280,6 +1432,7 @@ function Reports() {
 
       {error && <div className="alert error">{error}</div>}
 
+      {/* RESULTADO: las columnas se generan desde las claves devueltas por la API. */}
       {rows.length > 0 && (
         <section className="panel">
           <div className="table-wrap">
@@ -1296,7 +1449,7 @@ function Reports() {
                 {rows.map((row, index) => (
                   <tr key={index}>
                     {Object.keys(rows[0]).map((key) => (
-                      <td key={key}>{display(row[key])}</td>
+                      <td key={key}>{display(row[key], key)}</td>
                     ))}
                   </tr>
                 ))}
@@ -1309,6 +1462,10 @@ function Reports() {
   );
 }
 
+/**
+ * Componente raíz: controla la sesión, el menú lateral y qué pantalla se muestra.
+ * Toda la aplicación autenticada vive dentro de esta estructura común.
+ */
 function App() {
   const [user, setUser] = useState(leerUsuarioGuardado);
   const [page, setPage] = useState("dashboard");
@@ -1319,6 +1476,7 @@ function App() {
     usuarios: "—",
   });
 
+  // Recalcula los cuatro indicadores del panel sin impedir que cargue la interfaz.
   const loadStats = async () => {
     if (!localStorage.getItem("token")) {
       return;
@@ -1357,6 +1515,7 @@ function App() {
   }, [user]);
 
   useEffect(() => {
+    // El cliente HTTP emite este evento cuando la API informa que el JWT venció.
     const finalizarSesion = () => setUser(null);
     window.addEventListener("sesion-expirada", finalizarSesion);
     return () => window.removeEventListener("sesion-expirada", finalizarSesion);
@@ -1366,12 +1525,14 @@ function App() {
     return <Login onLogin={setUser} />;
   }
 
+  // Oculta opciones que un docente no puede usar; el servidor conserva la autoridad.
   const allowed = modules.filter(
     ([id]) =>
       !(id === "usuarios" && user.rol === "docente") &&
       !(id === "reportes" && user.rol === "docente"),
   );
 
+  // Cierra sesión eliminando el JWT y cualquier información local del usuario.
   const logout = () => {
     localStorage.clear();
     setUser(null);
@@ -1379,6 +1540,7 @@ function App() {
 
   return (
     <div className="app-shell">
+      {/* MENÚ PRINCIPAL: es el único aside que puede ocupar el lateral. */}
       <aside>
         <div className="brand">
           <span>AU</span> AURA
@@ -1391,7 +1553,10 @@ function App() {
             <button
               key={id}
               className={page === id ? "active" : ""}
-              onClick={() => setPage(id)}
+              onClick={() => {
+                setPage(id);
+                document.body.classList.remove("menu-open");
+              }}
             >
               <b>{icon}</b>
               {name}
@@ -1424,6 +1589,7 @@ function App() {
         </div>
       </aside>
 
+      {/* CABECERA: identifica la sede, el rol y ofrece una salida inmediata. */}
       <header>
         <button
           className="menu"
@@ -1440,9 +1606,12 @@ function App() {
         </div>
       </header>
 
+      {/* CONTENIDO: muestra exactamente un módulo según la opción seleccionada. */}
       <main className="content">
         {page === "dashboard" ? (
           <Dashboard go={setPage} stats={stats} user={user} />
+        ) : page === "calendario" ? (
+          <ReservationsHub user={user} onChanged={loadStats} />
         ) : page === "reportes" ? (
           <Reports />
         ) : (

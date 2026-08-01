@@ -3,7 +3,7 @@ const sequelize = require('../database');
 const { QueryTypes } = require('sequelize');
 const { responderErrorInterno } = require('../utils/validation');
 
-// GET /api/reportes/uso-aulas
+/** GET /api/reportes/uso-aulas: resume frecuencia de uso y capacidad por espacio. */
 const reporteUsoAulas = async (req, res) => {
   const { id_periodo, id_aula, fecha_inicio, fecha_fin } = req.query;
 
@@ -30,7 +30,7 @@ const reporteUsoAulas = async (req, res) => {
   }
 };
 
-// GET /api/reportes/historial-prestamos
+/** GET /api/reportes/historial-prestamos: entrega trazabilidad filtrable de solicitudes. */
 const reporteHistorialPrestamos = async (req, res) => {
   const { id_aula, id_usuario, fecha_inicio, fecha_fin, estado } = req.query;
 
@@ -62,7 +62,7 @@ const reporteHistorialPrestamos = async (req, res) => {
   }
 };
 
-// GET /api/reportes/asignaciones-por-docente
+/** GET /api/reportes/asignaciones-por-docente: agrupa carga académica por docente. */
 const reporteAsignacionesPorDocente = async (req, res) => {
   const { id_periodo } = req.query;
 
@@ -102,7 +102,7 @@ const reporteAsignacionesPorDocente = async (req, res) => {
   }
 };
 
-// GET /api/reportes/prestamos-por-estado
+/** GET /api/reportes/prestamos-por-estado: cuenta solicitudes por estado operativo. */
 const reportePrestamosPorEstado = async (req, res) => {
   const { fecha_inicio, fecha_fin } = req.query;
 
@@ -131,7 +131,7 @@ const reportePrestamosPorEstado = async (req, res) => {
   }
 };
 
-// GET /api/reportes/disponibilidad-semanal
+/** GET /api/reportes/disponibilidad-semanal: proyecta espacios libres durante la semana. */
 const reporteDisponibilidadSemanal = async (req, res) => {
   const { id_periodo } = req.query;
 
@@ -166,7 +166,7 @@ const reporteDisponibilidadSemanal = async (req, res) => {
   }
 };
 
-// GET /api/reportes/notificaciones
+/** GET /api/reportes/notificaciones: lista avisos visibles para la persona autenticada. */
 const obtenerNotificaciones = async (req, res) => {
   const { leida } = req.query;
 
@@ -192,7 +192,7 @@ const obtenerNotificaciones = async (req, res) => {
   }
 };
 
-// PATCH /api/reportes/notificaciones/:id/leer
+/** PATCH individual: marca leído únicamente un aviso perteneciente al usuario. */
 const marcarNotificacionLeida = async (req, res) => {
   const { id } = req.params;
 
@@ -221,7 +221,7 @@ const marcarNotificacionLeida = async (req, res) => {
   }
 };
 
-// PATCH /api/reportes/notificaciones/leer-todas
+/** PATCH masivo: marca todos los avisos propios sin alterar los de otras cuentas. */
 const marcarTodasLeidas = async (req, res) => {
   try {
     await sequelize.query(

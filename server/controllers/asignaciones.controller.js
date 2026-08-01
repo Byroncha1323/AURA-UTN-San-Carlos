@@ -1,9 +1,13 @@
 // Horarios académicos permanentes y validación de traslapes entre asignaciones.
 const sequelize = require('../database');
 const { QueryTypes } = require('sequelize');
-const { enteroPositivo, rangoHorarioValido, responderErrores, responderErrorInterno } = require('../utils/validation');
+const { enteroPositivo, rangoInstitucionalValido, responderErrores, responderErrorInterno } = require('../utils/validation');
 
-// GET /api/asignaciones
+/**
+ * GET /api/asignaciones
+ * Aplica filtros opcionales de periodo, aula, docente y día. Los JOIN convierten
+ * identificadores técnicos en nombres comprensibles para la interfaz.
+ */
 const obtenerAsignaciones = async (req, res) => {
   const { id_periodo, id_aula, id_docente, dia_semana } = req.query;
   try {
@@ -40,7 +44,10 @@ const obtenerAsignaciones = async (req, res) => {
   }
 };
 
-// GET /api/asignaciones/:id
+/**
+ * GET /api/asignaciones/:id
+ * Recupera el detalle completo de una asignación o informa 404 si no existe.
+ */
 const obtenerAsignacionPorId = async (req, res) => {
   const { id } = req.params;
   try {
@@ -70,7 +77,11 @@ const obtenerAsignacionPorId = async (req, res) => {
   }
 };
 
-// POST /api/asignaciones
+/**
+ * POST /api/asignaciones
+ * Valida referencias, día y horario; consulta conflictos antes de insertar y
+ * registra como coordinador a la persona autenticada en el JWT.
+ */
 const crearAsignacion = async (req, res) => {
   const { id_aula, id_periodo, id_docente, nombre_grupo, dia_semana, hora_inicio, hora_fin, observaciones } = req.body;
   if (responderErrores(res, [
@@ -78,7 +89,7 @@ const crearAsignacion = async (req, res) => {
     id_periodo && !enteroPositivo(id_periodo) && 'Debe seleccionar un periodo válido.',
     id_docente && !enteroPositivo(id_docente) && 'Debe seleccionar un docente válido.',
     nombre_grupo && (nombre_grupo.length < 2 || nombre_grupo.length > 100) && 'El grupo debe tener entre 2 y 100 caracteres.',
-    hora_inicio && hora_fin && !rangoHorarioValido(hora_inicio, hora_fin) && 'La hora final debe ser posterior a la hora inicial.',
+    hora_inicio && hora_fin && !rangoInstitucionalValido(hora_inicio, hora_fin) && 'El horario debe quedar dentro de 08:00–11:30, 13:00–17:00 o 18:00–21:30.',
     observaciones && observaciones.length > 500 && 'Las observaciones no pueden superar 500 caracteres.'
   ])) return;
 
@@ -132,7 +143,11 @@ const crearAsignacion = async (req, res) => {
   }
 };
 
-// PUT /api/asignaciones/:id
+/**
+ * PUT /api/asignaciones/:id
+ * Permite una edición parcial. Si llegan los datos de horario suficientes,
+ * vuelve a detectar conflictos ignorando la propia asignación editada.
+ */
 const actualizarAsignacion = async (req, res) => {
   const { id } = req.params;
   const { id_aula, id_periodo, id_docente, nombre_grupo, dia_semana, hora_inicio, hora_fin, observaciones } = req.body;
@@ -141,7 +156,7 @@ const actualizarAsignacion = async (req, res) => {
     id_periodo && !enteroPositivo(id_periodo) && 'El periodo no es válido.',
     id_docente && !enteroPositivo(id_docente) && 'El docente no es válido.',
     dia_semana && !['Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado'].includes(dia_semana) && 'El día no es válido.',
-    hora_inicio && hora_fin && !rangoHorarioValido(hora_inicio, hora_fin) && 'La hora final debe ser posterior a la hora inicial.',
+    hora_inicio && hora_fin && !rangoInstitucionalValido(hora_inicio, hora_fin) && 'El horario debe quedar dentro de 08:00–11:30, 13:00–17:00 o 18:00–21:30.',
     observaciones && observaciones.length > 500 && 'Las observaciones no pueden superar 500 caracteres.'
   ])) return;
 
@@ -199,7 +214,10 @@ const actualizarAsignacion = async (req, res) => {
   }
 };
 
-// PATCH /api/asignaciones/:id/cancelar
+/**
+ * PATCH /api/asignaciones/:id/cancelar
+ * Conserva el historial cambiando el estado a cancelada; no elimina el registro.
+ */
 const cancelarAsignacion = async (req, res) => {
   const { id } = req.params;
   const { observaciones } = req.body;
@@ -233,7 +251,10 @@ const cancelarAsignacion = async (req, res) => {
   }
 };
 
-// GET /api/asignaciones/periodos
+/**
+ * GET /api/asignaciones/periodos
+ * Devuelve periodos académicos ordenados para completar el selector del formulario.
+ */
 const obtenerPeriodos = async (req, res) => {
   try {
     const periodos = await sequelize.query(

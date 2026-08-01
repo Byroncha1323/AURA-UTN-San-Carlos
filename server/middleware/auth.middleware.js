@@ -1,6 +1,7 @@
 // Verifica la firma y vencimiento del JWT antes de permitir una ruta privada.
 const jwt = require('jsonwebtoken');
 
+// Lee "Bearer TOKEN", verifica firma/vencimiento y coloca el usuario en req.usuario.
 const verificarToken = (req, res, next) => {
   const authHeader = req.headers.authorization;
   const match = typeof authHeader === 'string' && authHeader.match(/^Bearer\s+(\S+)$/);

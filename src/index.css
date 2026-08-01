@@ -222,7 +222,7 @@ select:focus {
    MENÚ LATERAL
    ========================================================= */
 
-.app-shell aside {
+.app-shell > aside {
   position: fixed;
   z-index: 5;
   width: 312px;
@@ -268,13 +268,13 @@ select:focus {
   text-transform: uppercase;
 }
 
-.app-shell aside nav {
+.app-shell > aside nav {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.app-shell aside nav button {
+.app-shell > aside nav button {
   width: 100%;
   padding: 14px;
   display: flex;
@@ -293,13 +293,13 @@ select:focus {
     transform 0.2s ease;
 }
 
-.app-shell aside nav button:hover {
+.app-shell > aside nav button:hover {
   color: #002b68;
   background: rgba(255, 255, 255, 0.65);
   transform: translateX(2px);
 }
 
-.app-shell aside nav button.active {
+.app-shell > aside nav button.active {
   color: #002b68;
   font-weight: 800;
   background: #ffffff;
@@ -307,7 +307,7 @@ select:focus {
   box-shadow: 0 5px 18px rgba(0, 43, 104, 0.12);
 }
 
-.app-shell aside nav b {
+.app-shell > aside nav b {
   width: 20px;
   text-align: center;
 }
@@ -404,14 +404,17 @@ select:focus {
 .content {
   width: 100%;
   max-width: 1600px;
+  min-width: 0;
   padding: 42px 34px;
   grid-row: 2;
   grid-column: 2;
+  overflow-x: hidden;
 }
 
 .page-heading {
   margin-bottom: 25px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 20px;
@@ -489,6 +492,7 @@ select:focus {
    ========================================================= */
 
 .panel {
+  min-width: 0;
   margin-top: 18px;
   padding: 20px;
   background: #ffffff;
@@ -534,6 +538,19 @@ select:focus {
   min-height: 44px;
 }
 
+/* Expone las jornadas junto a los controles y ocupa toda la fila del formulario. */
+.schedule-help {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 9px 12px;
+  color: #174d83;
+  font-size: 12px;
+  font-weight: 700;
+  background: #edf5fc;
+  border-left: 3px solid #0067b1;
+  border-radius: 6px;
+}
+
 /* =========================================================
    BARRAS DE HERRAMIENTAS
    ========================================================= */
@@ -575,6 +592,7 @@ select:focus {
 
 .table-wrap {
   width: 100%;
+  min-width: 0;
   margin-top: 16px;
   overflow-x: auto;
 }
@@ -818,6 +836,482 @@ tbody tr:hover {
 }
 
 /* =========================================================
+   CALENDARIO DE RESERVAS
+   ========================================================= */
+
+.calendar-heading {
+  align-items: center;
+}
+
+.calendar-source {
+  padding: 9px 13px;
+  color: #0057a8;
+  font-size: 12px;
+  font-weight: 800;
+  background: #eaf3fc;
+  border: 1px solid #c9def2;
+  border-radius: 999px;
+}
+
+.booking-layout {
+  display: grid;
+  grid-template-columns: minmax(370px, 1.05fr) minmax(360px, 1fr) minmax(285px, 0.72fr);
+  align-items: start;
+  gap: 18px;
+}
+
+/* Permite que las tarjetas del grid se reduzcan sin crear desplazamiento global. */
+.booking-layout > * {
+  min-width: 0;
+}
+
+/* Pestañas del módulo unificado: calendario e inventario viven en el mismo lugar. */
+.reservation-tabs {
+  width: fit-content;
+  margin: 0 0 18px;
+  padding: 5px;
+  display: flex;
+  gap: 5px;
+  background: #dfeaf6;
+  border: 1px solid #c6d8ea;
+  border-radius: 12px;
+}
+
+.reservation-tabs button {
+  padding: 10px 16px;
+  color: #38506d;
+  font-weight: 800;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+}
+
+.reservation-tabs button.active {
+  color: #ffffff;
+  background: #003b7a;
+  box-shadow: 0 5px 14px rgba(0, 59, 122, 0.2);
+}
+
+/* Elementos que existen únicamente en el documento impreso. */
+.print-only {
+  display: none;
+}
+
+.booking-layout .panel {
+  margin-top: 22px;
+}
+
+.booking-step {
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.booking-step > span {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  background: #0057a8;
+  border-radius: 50%;
+}
+
+.booking-step strong,
+.booking-step small {
+  display: block;
+}
+
+.booking-step strong {
+  color: #172238;
+  font-size: 15px;
+}
+
+.booking-step small {
+  margin-top: 2px;
+  color: #718092;
+  font-size: 11px;
+}
+
+.booking-step.compact {
+  margin-top: 22px;
+  margin-bottom: 12px;
+}
+
+.calendar-nav {
+  margin-bottom: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.calendar-nav h2 {
+  margin: 0;
+  color: #172238;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 21px;
+  text-transform: capitalize;
+}
+
+.calendar-nav button {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  color: #0057a8;
+  font-size: 25px;
+  background: #ffffff;
+  border: 1px solid #d4dfeb;
+  border-radius: 10px;
+}
+
+.calendar-nav button:disabled {
+  color: #aab5c2;
+  background: #f3f5f7;
+}
+
+.calendar-weekdays,
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.calendar-weekdays {
+  margin-bottom: 7px;
+  color: #718092;
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.calendar-grid > button,
+.calendar-empty {
+  min-height: 54px;
+}
+
+.calendar-grid > button {
+  padding: 6px 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #203149;
+  background: #ffffff;
+  border: 1px solid #dce5ef;
+  border-radius: 10px;
+}
+
+.calendar-grid > button:hover:not(:disabled) {
+  color: #004886;
+  background: #edf5fd;
+  border-color: #80afd9;
+}
+
+.calendar-grid > button.today {
+  box-shadow: inset 0 0 0 2px #74a8d7;
+}
+
+.calendar-grid > button.selected {
+  color: #ffffff;
+  background: #0057a8;
+  border-color: #0057a8;
+  box-shadow: 0 7px 16px rgba(0, 87, 168, 0.22);
+}
+
+.calendar-grid > button.blocked {
+  color: #9a6060;
+  background: #fff2f1;
+  border-color: #f1d9d6;
+  cursor: not-allowed;
+}
+
+.calendar-grid > button.blocked:first-letter {
+  text-decoration: line-through;
+}
+
+.calendar-grid button small {
+  margin-top: 2px;
+  font-size: 8px;
+}
+
+.calendar-legend {
+  margin-top: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: #718092;
+  font-size: 10px;
+}
+
+.calendar-legend span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.calendar-legend i {
+  width: 10px;
+  height: 10px;
+  display: inline-block;
+  border-radius: 3px;
+}
+
+.legend-open { background: #ffffff; border: 1px solid #aebdce; }
+.legend-closed { background: #fde4e1; border: 1px solid #e8bdb8; }
+.legend-selected { background: #0057a8; }
+
+.selected-date-card {
+  padding: 14px 15px;
+  color: #172238;
+  background: #f2f7fc;
+  border-left: 4px solid #0057a8;
+  border-radius: 9px;
+}
+
+.selected-date-card span,
+.selected-date-card strong,
+.selected-date-card small {
+  display: block;
+}
+
+.selected-date-card span,
+.selected-date-card small {
+  color: #6c7d91;
+  font-size: 10px;
+}
+
+.selected-date-card strong {
+  margin: 4px 0;
+  font-size: 14px;
+}
+
+.selected-date-card em {
+  margin-top: 8px;
+  padding: 4px 8px;
+  display: inline-block;
+  color: #0057a8;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 800;
+  background: #dcecf9;
+  border-radius: 999px;
+}
+
+.booking-fields {
+  margin-top: 15px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.booking-fields label,
+.booking-summary label {
+  color: #52657b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.booking-fields input,
+.booking-fields select,
+.booking-summary textarea {
+  margin-top: 6px;
+}
+
+.booking-wide {
+  grid-column: 1 / -1;
+}
+
+.field-error {
+  margin: 8px 0 0;
+  color: #a5332a;
+  font-size: 11px;
+}
+
+.room-list {
+  max-height: 250px;
+  padding-right: 3px;
+  display: grid;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.room-list > button {
+  width: 100%;
+  padding: 11px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #203149;
+  text-align: left;
+  background: #ffffff;
+  border: 1px solid #dce5ef;
+  border-radius: 10px;
+}
+
+.room-list > button:hover,
+.room-list > button.active {
+  background: #edf5fd;
+  border-color: #78a9d5;
+}
+
+.room-list > button.active {
+  box-shadow: inset 4px 0 #0057a8;
+}
+
+.room-list strong,
+.room-list small {
+  display: block;
+}
+
+.room-list small {
+  margin-top: 3px;
+  color: #718092;
+  font-size: 10px;
+}
+
+.room-meta {
+  padding: 4px 7px;
+  color: #0057a8;
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: #e5f1fb;
+  border-radius: 999px;
+}
+
+.booking-placeholder {
+  margin: 0;
+  padding: 22px 10px;
+  color: #718092;
+  font-size: 11px;
+  text-align: center;
+  background: #f7f9fb;
+  border-radius: 9px;
+}
+
+/* Botón progresivo: mantiene corta la lista inicial y reduce trabajo del navegador. */
+.show-more-rooms {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  color: #0057a8;
+  font-size: 11px;
+  font-weight: 800;
+  background: #f2f7fc;
+  border: 1px solid #c9def2;
+  border-radius: 9px;
+}
+
+.show-more-rooms:hover {
+  background: #e5f1fb;
+}
+
+.booking-summary {
+  position: sticky;
+  top: 88px;
+}
+
+.booking-summary dl {
+  margin: 0 0 18px;
+}
+
+.booking-summary dl > div {
+  padding: 10px 0;
+  border-bottom: 1px solid #e8edf3;
+}
+
+.booking-summary dt {
+  color: #718092;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+.booking-summary dd {
+  margin: 4px 0 0;
+  color: #25364d;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.booking-summary textarea {
+  min-height: 95px;
+  resize: vertical;
+}
+
+.character-count {
+  margin-top: 4px;
+  display: block;
+  color: #8793a3;
+  font-size: 9px;
+  text-align: right;
+}
+
+.booking-submit {
+  width: 100%;
+  margin-top: 13px;
+}
+
+.booking-note {
+  margin: 10px 0 0;
+  color: #718092;
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.alert.success {
+  color: #0b6a48;
+  background: #e6f6ef;
+  border: 1px solid #c3ead9;
+}
+
+/* Pantalla de recuperación usada únicamente si React detecta un error inesperado. */
+.fatal-error {
+  min-height: 100vh;
+  padding: 24px;
+  display: grid;
+  place-items: center;
+  color: #172238;
+  text-align: center;
+  background: #eef3f9;
+}
+
+.fatal-error > div {
+  max-width: 520px;
+  padding: 36px;
+  background: #ffffff;
+  border: 1px solid #dce5ef;
+  border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(0, 43, 104, 0.12);
+}
+
+.fatal-error span {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 18px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  font-weight: 900;
+  background: #003b7a;
+  border-radius: 14px;
+}
+
+.fatal-error button {
+  margin-top: 14px;
+  color: #ffffff;
+  background: #003b7a;
+}
+
+/* =========================================================
    REPORTES
    ========================================================= */
 
@@ -832,12 +1326,34 @@ tbody tr:hover {
 
 /* Versión limpia para imprimir un reporte o guardarlo como PDF desde el navegador. */
 @media print {
-  .app-shell aside,
+  .app-shell > aside,
   .mobile-header,
   .page-heading,
   .report-controls,
   .alert {
     display: none !important;
+  }
+
+  .print-hidden {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-list-title {
+    margin-bottom: 24px;
+  }
+
+  .print-list-title p,
+  .print-list-title small {
+    color: #4b5d73;
+  }
+
+  .print-list-title h1 {
+    margin: 4px 0;
+    color: #003b7a;
   }
 
   .app-shell,
@@ -860,13 +1376,26 @@ tbody tr:hover {
    PANTALLAS MEDIANAS
    ========================================================= */
 
-@media (max-width: 1250px) {
+/*
+ * Con el menú lateral visible quedan cerca de 300 px menos para el contenido.
+ * Por eso el calendario pasa a dos columnas antes de que alguna tarjeta se corte.
+ */
+@media (max-width: 1450px) {
   .stats {
     grid-template-columns: repeat(2, 1fr);
   }
 
   .aulas-resumen {
     grid-template-columns: repeat(3, minmax(140px, 1fr));
+  }
+
+  .booking-layout {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .booking-summary {
+    position: static;
+    grid-column: 1 / -1;
   }
 }
 
@@ -880,13 +1409,13 @@ tbody tr:hover {
     grid-template-rows: 68px 1fr;
   }
 
-  .app-shell aside {
+  .app-shell > aside {
     width: 280px;
     transform: translateX(-100%);
     transition: transform 0.2s ease;
   }
 
-  .menu-open .app-shell aside {
+  .menu-open .app-shell > aside {
     transform: translateX(0);
   }
 
@@ -925,6 +1454,14 @@ tbody tr:hover {
   .filter-select {
     min-width: 180px;
     flex: 1;
+  }
+
+  .booking-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .booking-summary {
+    grid-column: auto;
   }
 }
 
@@ -1015,6 +1552,36 @@ tbody tr:hover {
 
   .availability-time {
     line-height: 1.5;
+  }
+
+  .calendar-heading {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .calendar-source {
+    align-self: flex-start;
+  }
+
+  .booking-layout {
+    gap: 0;
+  }
+
+  .calendar-grid > button,
+  .calendar-empty {
+    min-height: 45px;
+  }
+
+  .calendar-grid > button {
+    border-radius: 8px;
+  }
+
+  .booking-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .booking-wide {
+    grid-column: auto;
   }
 
   .aula-detail {

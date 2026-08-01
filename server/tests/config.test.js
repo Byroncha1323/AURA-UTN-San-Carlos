@@ -1,3 +1,4 @@
+// Comprueba que la API se niegue a arrancar con secretos o variables inseguras.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { validarConfiguracion } = require('../config');
@@ -6,9 +7,7 @@ test('acepta una configuración de demostración segura', () => {
   assert.doesNotThrow(() => validarConfiguracion({
     DEMO_MODE: 'true',
     NODE_ENV: 'development',
-    JWT_SECRET: 'secreto-demostracion-con-longitud-suficiente',
-    DEMO_ADMIN_EMAIL: 'test.admin@utn.ac.cr',
-    DEMO_ADMIN_PASSWORD: 'TestOnly!Password2026'
+    JWT_SECRET: 'secreto-demostracion-con-longitud-suficiente'
   }));
 });
 
@@ -29,8 +28,6 @@ test('rechaza comodín CORS y secretos cortos en producción', () => {
       DEMO_MODE: 'true',
       NODE_ENV: 'production',
       JWT_SECRET: 'corto',
-      DEMO_ADMIN_EMAIL: 'test.admin@utn.ac.cr',
-      DEMO_ADMIN_PASSWORD: 'TestOnly!Password2026',
       CORS_ORIGINS: '*'
     }),
     /JWT_SECRET debe tener al menos 32 caracteres.*CORS_ORIGINS/

@@ -10,6 +10,7 @@ GO
 
 -- 1. Estructura principal: usuarios, periodos, espacios y relaciones.
 
+-- Guarda las cuentas, el hash de contraseña, el rol y si pueden iniciar sesión.
 CREATE TABLE Usuarios (
   id_usuario INT IDENTITY(1,1) PRIMARY KEY,
   nombre NVARCHAR(100) NOT NULL,
@@ -25,6 +26,7 @@ CREATE TABLE Usuarios (
   fecha_actualizacion DATETIME2 NULL
 );
 
+-- Define las fechas oficiales en las que se repite un horario académico.
 CREATE TABLE Periodos_Academicos (
   id_periodo INT IDENTITY(1,1) PRIMARY KEY,
   nombre NVARCHAR(100) NOT NULL UNIQUE,
@@ -35,6 +37,7 @@ CREATE TABLE Periodos_Academicos (
   CONSTRAINT CK_Periodo_Fechas CHECK (fecha_fin > fecha_inicio)
 );
 
+-- Inventario físico de espacios de Eco Campus y Lourdes.
 CREATE TABLE Aulas (
   id_aula INT IDENTITY(1,1) PRIMARY KEY,
   nombre NVARCHAR(100) NOT NULL,
@@ -49,6 +52,7 @@ CREATE TABLE Aulas (
   CONSTRAINT UQ_Aula_Sede_Nombre UNIQUE (edificio, nombre)
 );
 
+-- Catálogo general de recursos como proyectores o aire acondicionado.
 CREATE TABLE Equipamiento (
   id_equipamiento INT IDENTITY(1,1) PRIMARY KEY,
   nombre NVARCHAR(100) NOT NULL UNIQUE,
@@ -56,6 +60,7 @@ CREATE TABLE Equipamiento (
   estado NVARCHAR(10) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo','inactivo'))
 );
 
+-- Tabla puente: indica cuántas unidades de cada equipo tiene cada aula.
 CREATE TABLE Aula_Equipamiento (
   id_aula INT NOT NULL,
   id_equipamiento INT NOT NULL,
@@ -66,6 +71,7 @@ CREATE TABLE Aula_Equipamiento (
 );
 
 -- 2. Operación: horarios permanentes, préstamos temporales y trazabilidad.
+-- Una asignación representa una clase que se repite cada semana.
 CREATE TABLE Asignaciones (
   id_asignacion INT IDENTITY(1,1) PRIMARY KEY,
   id_aula INT NOT NULL REFERENCES Aulas(id_aula),
@@ -80,9 +86,17 @@ CREATE TABLE Asignaciones (
   estado NVARCHAR(10) NOT NULL DEFAULT 'activa' CHECK (estado IN ('activa','cancelada')),
   fecha_creacion DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
   fecha_actualizacion DATETIME2 NULL,
-  CONSTRAINT CK_Asignacion_Horas CHECK (hora_fin > hora_inicio)
+  -- Una asignación debe permanecer completa dentro de una jornada institucional.
+  CONSTRAINT CK_Asignacion_Horas CHECK (
+    hora_fin > hora_inicio AND (
+      (hora_inicio >= '08:00' AND hora_fin <= '11:30') OR
+      (hora_inicio >= '13:00' AND hora_fin <= '17:00') OR
+      (hora_inicio >= '18:00' AND hora_fin <= '21:30')
+    )
+  )
 );
 
+-- Un préstamo representa una reserva para una única fecha y rango horario.
 CREATE TABLE Prestamos (
   id_prestamo INT IDENTITY(1,1) PRIMARY KEY,
   id_aula INT NOT NULL REFERENCES Aulas(id_aula),
@@ -96,9 +110,17 @@ CREATE TABLE Prestamos (
   justificacion_revision NVARCHAR(500) NULL,
   fecha_solicitud DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
   fecha_revision DATETIME2 NULL,
-  CONSTRAINT CK_Prestamo_Horas CHECK (hora_fin > hora_inicio)
+  -- La base de datos repite la validación aunque un cliente intente evitar la interfaz.
+  CONSTRAINT CK_Prestamo_Horas CHECK (
+    hora_fin > hora_inicio AND (
+      (hora_inicio >= '08:00' AND hora_fin <= '11:30') OR
+      (hora_inicio >= '13:00' AND hora_fin <= '17:00') OR
+      (hora_inicio >= '18:00' AND hora_fin <= '21:30')
+    )
+  )
 );
 
+-- Mensajes internos dirigidos a una cuenta concreta.
 CREATE TABLE Notificaciones (
   id_notificacion INT IDENTITY(1,1) PRIMARY KEY,
   id_usuario INT NOT NULL REFERENCES Usuarios(id_usuario) ON DELETE CASCADE,
@@ -110,6 +132,7 @@ CREATE TABLE Notificaciones (
   fecha_creacion DATETIME2 NOT NULL DEFAULT SYSDATETIME()
 );
 
+-- Registro inmutable de quién realizó cada cambio importante.
 CREATE TABLE Auditoria (
   id_auditoria BIGINT IDENTITY(1,1) PRIMARY KEY,
   id_usuario INT NULL,
@@ -127,6 +150,7 @@ CREATE INDEX IX_Notificaciones_Usuario ON Notificaciones(id_usuario,leida,fecha_
 GO
 
 -- 3. Procedimientos: centralizan conflictos, disponibilidad y reportes.
+-- Busca clases existentes que choquen con el aula, día y horas propuestos.
 CREATE OR ALTER PROCEDURE sp_DetectarConflictoAsignacion
   @id_aula INT, @dia_semana NVARCHAR(10), @hora_inicio TIME,
   @hora_fin TIME, @id_periodo INT, @id_asignacion INT = NULL
@@ -141,6 +165,7 @@ BEGIN
 END;
 GO
 
+-- Busca tanto clases semanales como otros préstamos en la fecha solicitada.
 CREATE OR ALTER PROCEDURE sp_DetectarConflictoPrestamo
   @id_aula INT, @fecha_uso DATE, @hora_inicio TIME,
   @hora_fin TIME, @id_prestamo INT = NULL
@@ -156,6 +181,7 @@ BEGIN
 END;
 GO
 
+-- Devuelve cada aula junto con una bandera que indica si está libre.
 CREATE OR ALTER PROCEDURE sp_ConsultarDisponibilidadAulas
   @fecha DATE, @hora_inicio TIME, @hora_fin TIME,
   @capacidad_min INT = NULL, @tipo NVARCHAR(20) = NULL
@@ -175,6 +201,7 @@ BEGIN
 END;
 GO
 
+-- Resume cuántas asignaciones y préstamos tuvo cada espacio en un periodo.
 CREATE OR ALTER PROCEDURE sp_ReporteUsoAulas
   @id_periodo INT = NULL, @id_aula INT = NULL,
   @fecha_inicio DATE = NULL, @fecha_fin DATE = NULL
@@ -196,6 +223,7 @@ BEGIN
 END;
 GO
 
+-- Lista préstamos históricos con filtros opcionales de usuario, fecha y estado.
 CREATE OR ALTER PROCEDURE sp_HistorialPrestamos
   @id_aula INT = NULL, @id_usuario INT = NULL,
   @fecha_inicio DATE = NULL, @fecha_fin DATE = NULL,
@@ -218,6 +246,7 @@ END;
 GO
 
 -- 4. Datos iniciales para ejecutar una instalación reproducible.
+-- Estos catálogos permiten abrir la aplicación con el inventario básico listo.
 INSERT INTO Equipamiento(nombre,descripcion) VALUES
 ('Proyector','Proyector multimedia'),('Pizarra','Pizarra acrílica'),
 ('Computadora','Equipo de cómputo'),('Aire acondicionado','Climatización');
@@ -249,6 +278,7 @@ INSERT INTO Aulas(nombre,edificio,piso,capacidad,tipo) VALUES
 ('Aula 103','Lourdes',2,NULL,'aula'),('Aula 102','Lourdes',2,NULL,'aula'),
 ('Comedor Est1','Lourdes',2,NULL,'comedor'),('Comedor Est2','Lourdes',2,NULL,'comedor');
 
--- Cree la primera cuenta administrativa mediante un proceso de alta seguro.
--- El repositorio público no incluye contraseñas ni hashes reutilizables.
+INSERT INTO Usuarios(nombre,apellido,correo,contrasena_hash,rol)
+VALUES ('Administrador','AURA','admin@utn.ac.cr',
+'$2b$10$y/IVcpHgO4Qxpv8od9lL4eqsmMtiLJJ6Yu0.Qd5f5sWNNv/yGiOAS','administrador');
 GO

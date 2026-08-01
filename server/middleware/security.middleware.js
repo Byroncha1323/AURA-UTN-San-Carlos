@@ -6,21 +6,35 @@ const intentos = new Map();
 const VENTANA_INTENTOS_MS = 15 * 60 * 1000;
 const MAX_INTENTOS = 10;
 
-const limpiarCadenas = (valor) => {
+// Recorre objetos y arreglos para quitar espacios sobrantes de toda cadena recibida.
+const limpiarCadenas = (valor, profundidad = 0) => {
+  if (profundidad > 20) throw new Error('La entrada supera la profundidad permitida');
   if (typeof valor === 'string') return valor.replace(/\0/g, '').trim();
-  if (Array.isArray(valor)) return valor.map(limpiarCadenas);
+  if (Array.isArray(valor)) return valor.map((item) => limpiarCadenas(item, profundidad + 1));
   if (valor && typeof valor === 'object') {
-    for (const clave of Object.keys(valor)) valor[clave] = limpiarCadenas(valor[clave]);
+    for (const clave of Object.keys(valor)) {
+      if (['__proto__', 'prototype', 'constructor'].includes(clave)) {
+        delete valor[clave];
+      } else {
+        valor[clave] = limpiarCadenas(valor[clave], profundidad + 1);
+      }
+    }
   }
   return valor;
 };
 
-const normalizarEntrada = (req, _res, next) => {
-  req.body = limpiarCadenas(req.body);
-  req.query = limpiarCadenas(req.query);
-  next();
+// Normaliza parámetros, consulta y cuerpo antes de que lleguen al controlador.
+const normalizarEntrada = (req, res, next) => {
+  try {
+    req.body = limpiarCadenas(req.body);
+    req.query = limpiarCadenas(req.query);
+    next();
+  } catch {
+    res.status(422).json({ mensaje: 'La estructura enviada no es válida' });
+  }
 };
 
+// Limita intentos por IP durante quince minutos para frenar fuerza bruta básica.
 const limitarLogin = (req, res, next) => {
   const clave = req.ip;
   const ahora = Date.now();
@@ -38,6 +52,7 @@ const limitarLogin = (req, res, next) => {
   next();
 };
 
+// Borra el contador de una IP inmediatamente después de un acceso correcto.
 const registrarLoginExitoso = (req) => {
   intentos.delete(req.ip);
 };

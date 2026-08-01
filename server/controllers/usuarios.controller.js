@@ -4,7 +4,10 @@ const sequelize = require('../database');
 const { QueryTypes } = require('sequelize');
 const { correoInstitucional, contrasenaSegura, nombreHumano, responderErrores, responderErrorInterno } = require('../utils/validation');
 
-// GET /api/usuarios - Solo admin y coordinador
+/**
+ * GET /api/usuarios
+ * Lista información administrativa sin devolver hashes ni tokens sensibles.
+ */
 const obtenerUsuarios = async (req, res) => {
   try {
     const usuarios = await sequelize.query(
@@ -18,7 +21,10 @@ const obtenerUsuarios = async (req, res) => {
   }
 };
 
-// GET /api/usuarios/:id
+/**
+ * GET /api/usuarios/:id
+ * Devuelve un perfil seguro y aplica la autorización establecida en la ruta.
+ */
 const obtenerUsuarioPorId = async (req, res) => {
   const { id } = req.params;
   if (req.usuario.rol === 'docente' && Number(id) !== req.usuario.id) {
@@ -41,7 +47,11 @@ const obtenerUsuarioPorId = async (req, res) => {
   }
 };
 
-// POST /api/usuarios - Solo admin
+/**
+ * POST /api/usuarios
+ * Valida identidad, correo UTN, contraseña y rol; evita correos repetidos y
+ * guarda únicamente el hash bcrypt de la contraseña.
+ */
 const crearUsuario = async (req, res) => {
   const { nombre, apellido, correo, contrasena, rol, telefono } = req.body;
   if (responderErrores(res, [
@@ -89,7 +99,10 @@ const crearUsuario = async (req, res) => {
   }
 };
 
-// PUT /api/usuarios/:id - Solo admin
+/**
+ * PUT /api/usuarios/:id
+ * Edita campos permitidos, valida colisiones de correo y conserva valores no enviados.
+ */
 const actualizarUsuario = async (req, res) => {
   const { id } = req.params;
   const { nombre, apellido, correo, rol, telefono, estado } = req.body;
@@ -134,7 +147,11 @@ const actualizarUsuario = async (req, res) => {
   }
 };
 
-// PATCH /api/usuarios/:id/estado - Solo admin (activar/desactivar)
+/**
+ * PATCH /api/usuarios/:id/estado
+ * Activa o desactiva una cuenta sin borrarla e impide que el administrador se
+ * desactive a sí mismo durante una sesión activa.
+ */
 const cambiarEstadoUsuario = async (req, res) => {
   const { id } = req.params;
   const { estado } = req.body;
@@ -170,7 +187,11 @@ const cambiarEstadoUsuario = async (req, res) => {
   }
 };
 
-// PATCH /api/usuarios/:id/contrasena - El propio usuario
+/**
+ * PATCH /api/usuarios/:id/contrasena
+ * Permite al dueño cambiar su contraseña después de comprobar la actual; un
+ * administrador puede aplicar el flujo autorizado definido por la ruta.
+ */
 const cambiarContrasena = async (req, res) => {
   const { id } = req.params;
   const { contrasena_actual, nueva_contrasena } = req.body;
