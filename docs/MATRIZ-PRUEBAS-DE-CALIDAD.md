@@ -36,5 +36,5 @@ La interfaz guía a la persona en cuatro pasos numerados: día, horario/sede, au
 
 - ESLint: aprobado.
 - Compilación de producción: aprobada.
-- Pruebas automatizadas: 43 de 43 aprobadas.
+- Pruebas automatizadas: 48 de 48 aprobadas.
 - Resultado general: sin errores detectados en la suite.

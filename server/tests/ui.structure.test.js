@@ -51,3 +51,14 @@ test('muestra selectores guiados y las tres jornadas oficiales', () => {
   assert.match(calendario, /Jornadas:/);
   assert.match(app, /08:00–11:30 · 13:00–17:00 · 18:00–21:30/);
 });
+
+test('expone en la interfaz los requisitos que antes estaban solo en la API', () => {
+  assert.match(app, /Recuperar contraseña/);
+  assert.match(app, /Configuración Institucional/);
+  assert.match(app, /Catálogo de Equipamiento/);
+  assert.match(app, /Ocupación por período/);
+  assert.match(app, /Historial de préstamos/);
+  assert.match(app, /Notificaciones/);
+  assert.match(app, /Capacidad mínima/);
+  assert.match(app, /Filtrar por equipamiento/);
+});

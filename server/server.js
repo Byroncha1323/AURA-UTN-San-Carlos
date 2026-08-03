@@ -60,6 +60,7 @@ if (process.env.DEMO_MODE === 'true') {
   app.use('/api/asignaciones', require('./routes/asignaciones.routes'));
   app.use('/api/prestamos', require('./routes/prestamos.routes'));
   app.use('/api/reportes', require('./routes/reportes.routes'));
+  app.use('/api/configuracion', require('./routes/configuracion.routes'));
 }
 
 // Ruta mínima de salud para saber que el proceso está respondiendo.

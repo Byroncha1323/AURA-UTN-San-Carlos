@@ -19,6 +19,7 @@ Integrador I y Desarrollo de Software I.
 - Bloqueo de domingos, feriados y cierres según el Calendario Institucional UTN 2026 V.3.
 - Validación de conflictos y consulta de disponibilidad de aulas.
 - Administración de usuarios, docentes, roles y estados.
+- Administración de períodos académicos y catálogo de equipamiento.
 - Notificaciones de cambios en las solicitudes.
 - Listas administrativas imprimibles como PDF sin menús, filtros ni botones de edición.
 - Reportes de uso, asignaciones, préstamos y disponibilidad, con exportación CSV e impresión PDF.
@@ -93,7 +94,7 @@ npm run dev:api
 npm run dev
 ```
 
-Ingrese con `admin@utn.ac.cr` y `AdminUTN#2026`. El modo demostrativo conserva
+Ingrese como administrador con `admin@utn.ac.cr` y `AdminUTN#2026`. También puede demostrar permisos con `cmora@utn.ac.cr` / `CoordUTN#2026` y `mjimenez@utn.ac.cr` / `DocenteUTN#2026`. El modo demostrativo conserva
 los cambios solamente mientras la API esté encendida.
 
 1. Instale las dependencias del frontend:
@@ -150,8 +151,9 @@ modo los datos existen solamente en memoria y se reinician al detener la API.
 
 Credenciales de demostración:
 
-- Correo: `admin@utn.ac.cr`
-- Contraseña: `AdminUTN#2026`
+- Administrador: `admin@utn.ac.cr` / `AdminUTN#2026`
+- Coordinador: `cmora@utn.ac.cr` / `CoordUTN#2026`
+- Docente: `mjimenez@utn.ac.cr` / `DocenteUTN#2026`
 
 La contraseña inicial debe cambiarse antes de usar un entorno institucional.
 
@@ -169,7 +171,7 @@ npm --prefix server audit --omit=dev
 ```
 
 El comando único ejecuta ESLint, genera el paquete de producción y corre las
-43 pruebas automatizadas de calendario, jornadas, interfaz, ortografía, PDF, validación, autenticación, autorización, edición,
+48 pruebas automatizadas de calendario, jornadas, interfaz, ortografía, PDF, validación, autenticación, autorización, edición,
 encabezados HTTP, CORS, límites de carga y configuración segura.
 
 Antes de esas etapas también ejecuta `audit:comments`. Este auditor recorre las
@@ -197,6 +199,7 @@ contabilizan porque pertenecen a sus respectivos autores.
 | `/api/prestamos` | Solicitudes y revisión de préstamos |
 | `/api/usuarios` | Usuarios, docentes y roles |
 | `/api/reportes` | Estadísticas, historial y notificaciones |
+| `/api/configuracion` | Períodos académicos y catálogo de equipamiento |
 
 Todas las rutas privadas requieren el encabezado
 `Authorization: Bearer <token>`. Las acciones administrativas también validan el rol

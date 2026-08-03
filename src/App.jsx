@@ -23,8 +23,10 @@ const modules = [
   ["calendario", "Reservas y Aulas", "▤"],
   ["asignaciones", "Asignaciones", "▣"],
   ["prestamos", "Préstamos", "↔"],
+  ["notificaciones", "Notificaciones", "◎"],
   ["usuarios", "Usuarios", "♙"],
   ["reportes", "Reportes", "◫"],
+  ["configuracion", "Configuración", "⚙"],
 ];
 
 const labels = {
@@ -34,6 +36,7 @@ const labels = {
     "piso",
     "capacidad",
     "tipo",
+    "equipamiento",
     "disponibilidad",
     "detalle",
   ],
@@ -221,6 +224,8 @@ function Login({ onLogin }) {
   const [contrasena, setContrasena] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [recuperando, setRecuperando] = useState(false);
+  const [mensaje, setMensaje] = useState("");
 
   // Se ejecuta al pulsar Entrar; nunca decide permisos, solo solicita el JWT.
   const submit = async (event) => {
@@ -242,6 +247,26 @@ function Login({ onLogin }) {
         err.response?.data?.mensaje ||
           "No fue posible conectar con el servidor.",
       );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Solicita recuperación sin revelar si la cuenta existe, tal como exige seguridad.
+  const recuperar = async (event) => {
+    event.preventDefault();
+    setError("");
+    setMensaje("");
+    if (!/^[a-z0-9._%+-]+@utn\.ac\.cr$/i.test(correo)) {
+      setError("Ingrese un correo institucional @utn.ac.cr.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const { data } = await api.post("/auth/recuperar-contrasena", { correo });
+      setMensaje(data.mensaje);
+    } catch (err) {
+      setError(err.response?.data?.mensaje || "No fue posible solicitar la recuperación.");
     } finally {
       setLoading(false);
     }
@@ -271,11 +296,13 @@ function Login({ onLogin }) {
 
       {/* ACCESO: formulario controlado; React conserva correo, contraseña y error. */}
       <section className="login-panel">
-        <form className="login-card" onSubmit={submit}>
+        <form className="login-card" onSubmit={recuperando ? recuperar : submit}>
           <div className="mobile-brand">AU</div>
           <p className="eyebrow">Bienvenido</p>
-          <h2>Iniciar sesión</h2>
-          <p className="muted">Ingresa con tus credenciales institucionales.</p>
+          <h2>{recuperando ? "Recuperar contraseña" : "Iniciar sesión"}</h2>
+          <p className="muted">
+            {recuperando ? "Recibirás instrucciones en tu correo institucional." : "Ingresa con tus credenciales institucionales."}
+          </p>
 
           <label>
             Correo institucional
@@ -288,34 +315,37 @@ function Login({ onLogin }) {
             />
           </label>
 
-          <label>
-            Contraseña
-            <input
-              type="password"
-              value={contrasena}
-              onChange={(event) => setContrasena(event.target.value)}
-              placeholder="••••••••"
-              required
-            />
-          </label>
+          {!recuperando && (
+            <label>
+              Contraseña
+              <input
+                type="password"
+                value={contrasena}
+                onChange={(event) => setContrasena(event.target.value)}
+                placeholder="••••••••"
+                required
+              />
+            </label>
+          )}
 
           {/* RETROALIMENTACIÓN: el error queda dentro del formulario y no bloquea la ventana. */}
           {error && <div className="alert error">{error}</div>}
+          {mensaje && <div className="alert success">{mensaje}</div>}
 
           <button className="primary wide" disabled={loading}>
-            {loading ? "Ingresando…" : "Ingresar"}
+            {loading ? "Procesando…" : recuperando ? "Enviar instrucciones" : "Ingresar"}
           </button>
 
           <button
             type="button"
             className="link"
-            onClick={() =>
-              alert(
-                "Solicite el enlace mediante POST /api/auth/recuperar-contrasena.",
-              )
-            }
+            onClick={() => {
+              setRecuperando(!recuperando);
+              setError("");
+              setMensaje("");
+            }}
           >
-            ¿Olvidaste tu contraseña?
+            {recuperando ? "Volver al inicio de sesión" : "¿Olvidaste tu contraseña?"}
           </button>
         </form>
       </section>
@@ -403,6 +433,9 @@ function DataModule({ kind, user, onChanged }) {
 
   const [edificioFiltro, setEdificioFiltro] = useState("todos");
   const [disponibilidadFiltro, setDisponibilidadFiltro] = useState("todos");
+  const [tipoFiltro, setTipoFiltro] = useState("todos");
+  const [capacidadMinima, setCapacidadMinima] = useState("");
+  const [equipamientoFiltro, setEquipamientoFiltro] = useState("");
   const [ahora, setAhora] = useState(new Date());
 
   // Abre el diálogo estándar del navegador; allí se elige “Guardar como PDF”.
@@ -450,6 +483,9 @@ function DataModule({ kind, user, onChanged }) {
     setQuery("");
     setEdificioFiltro("todos");
     setDisponibilidadFiltro("todos");
+    setTipoFiltro("todos");
+    setCapacidadMinima("");
+    setEquipamientoFiltro("");
     setOpen(false);
     setEditingId(null);
     setForm(emptyForms[kind]);
@@ -765,13 +801,25 @@ function DataModule({ kind, user, onChanged }) {
         disponibilidadFiltro === "todos" ||
         normalizar(row.disponibilidad) === normalizar(disponibilidadFiltro);
 
-      return coincideBusqueda && coincideEdificio && coincideDisponibilidad;
+      const coincideTipo =
+        kind !== "aulas" || tipoFiltro === "todos" || row.tipo === tipoFiltro;
+
+      const coincideCapacidad =
+        kind !== "aulas" || !capacidadMinima || Number(row.capacidad || 0) >= Number(capacidadMinima);
+
+      const coincideEquipamiento =
+        kind !== "aulas" || !equipamientoFiltro || normalizar(row.equipamiento).includes(normalizar(equipamientoFiltro));
+
+      return coincideBusqueda && coincideEdificio && coincideDisponibilidad && coincideTipo && coincideCapacidad && coincideEquipamiento;
     });
   }, [
     aulasConDisponibilidad,
     query,
     edificioFiltro,
     disponibilidadFiltro,
+    tipoFiltro,
+    capacidadMinima,
+    equipamientoFiltro,
     kind,
   ]);
 
@@ -1196,6 +1244,34 @@ function DataModule({ kind, user, onChanged }) {
                 <option value="Mantenimiento">En mantenimiento</option>
                 <option value="Inactiva">Inactivas</option>
               </select>
+
+              <select className="filter-select" value={tipoFiltro} onChange={(event) => setTipoFiltro(event.target.value)}>
+                <option value="todos">Todos los tipos</option>
+                <option value="aula">Aulas</option>
+                <option value="laboratorio">Laboratorios</option>
+                <option value="biblioteca">Bibliotecas</option>
+                <option value="auditorio">Auditorios</option>
+                <option value="comedor">Comedores</option>
+              </select>
+
+              <input
+                className="filter-number"
+                type="number"
+                min="1"
+                max="500"
+                value={capacidadMinima}
+                onChange={(event) => setCapacidadMinima(event.target.value)}
+                placeholder="Capacidad mínima"
+                aria-label="Capacidad mínima"
+              />
+
+              <input
+                className="filter-equipment"
+                value={equipamientoFiltro}
+                onChange={(event) => setEquipamientoFiltro(event.target.value)}
+                placeholder="Equipo: proyector…"
+                aria-label="Filtrar por equipamiento"
+              />
             </>
           )}
 
@@ -1357,16 +1433,190 @@ function ReservationsHub({ user, onChanged }) {
   );
 }
 
+/**
+ * Pantalla administrativa para los catálogos que sostienen las asignaciones.
+ * Mantenerlos juntos evita mezclar configuración institucional con operaciones diarias.
+ */
+function Configuration() {
+  const periodoVacio = { nombre: "", fecha_inicio: "", fecha_fin: "", estado: "planificado" };
+  const equipoVacio = { nombre: "", descripcion: "" };
+  const [periodos, setPeriodos] = useState([]);
+  const [equipos, setEquipos] = useState([]);
+  const [aulas, setAulas] = useState([]);
+  const [periodo, setPeriodo] = useState(periodoVacio);
+  const [equipo, setEquipo] = useState(equipoVacio);
+  const [asignacionEquipo, setAsignacionEquipo] = useState({ id_aula: "", id_equipamiento: "", cantidad: 1 });
+  const [editando, setEditando] = useState(null);
+  const [mensaje, setMensaje] = useState("");
+  const [error, setError] = useState("");
+
+  // Recarga ambos catálogos y deja cada respuesta aislada para informar fallos.
+  const cargar = async () => {
+    try {
+      const [periodosResponse, equiposResponse, aulasResponse] = await Promise.all([
+        api.get("/asignaciones/periodos"),
+        api.get("/aulas/equipamiento"),
+        api.get("/aulas"),
+      ]);
+      setPeriodos(periodosResponse.data);
+      setEquipos(equiposResponse.data);
+      setAulas(aulasResponse.data);
+      setError("");
+    } catch (err) {
+      setError(err.response?.data?.mensaje || "No se pudieron cargar los catálogos.");
+    }
+  };
+
+  useEffect(() => { cargar(); }, []);
+
+  // Valida el orden de las fechas antes de usar POST o PUT.
+  const guardarPeriodo = async (event) => {
+    event.preventDefault();
+    setMensaje("");
+    setError("");
+    if (periodo.fecha_inicio > periodo.fecha_fin) {
+      setError("La fecha de inicio no puede quedar después de la fecha final.");
+      return;
+    }
+    try {
+      if (editando) await api.put(`/configuracion/periodos/${editando}`, periodo);
+      else await api.post("/configuracion/periodos", periodo);
+      setMensaje(editando ? "Período actualizado correctamente." : "Período creado correctamente.");
+      setPeriodo(periodoVacio);
+      setEditando(null);
+      await cargar();
+    } catch (err) {
+      setError(err.response?.data?.mensaje || "No se pudo guardar el período.");
+    }
+  };
+
+  // Agrega un tipo de recurso reutilizable en cualquier aula.
+  const guardarEquipo = async (event) => {
+    event.preventDefault();
+    setMensaje("");
+    setError("");
+    try {
+      await api.post("/configuracion/equipamiento", equipo);
+      setEquipo(equipoVacio);
+      setMensaje("Equipamiento agregado al catálogo.");
+      await cargar();
+    } catch (err) {
+      setError(err.response?.data?.mensaje || "No se pudo guardar el equipamiento.");
+    }
+  };
+
+  // Vincula el recurso seleccionado con un aula y una cantidad positiva.
+  const asignarEquipo = async (event) => {
+    event.preventDefault();
+    setMensaje("");
+    setError("");
+    try {
+      await api.patch(`/aulas/${asignacionEquipo.id_aula}/equipamiento`, {
+        equipamiento: [{ id_equipamiento: Number(asignacionEquipo.id_equipamiento), cantidad: Number(asignacionEquipo.cantidad) }],
+      });
+      setMensaje("Equipamiento registrado en el aula.");
+      await cargar();
+    } catch (err) {
+      setError(err.response?.data?.mensaje || "No se pudo asignar el equipamiento.");
+    }
+  };
+
+  return (
+    <>
+      <div className="page-heading">
+        <div><p className="eyebrow">Administración</p><h1>Configuración Institucional</h1><p className="muted">Períodos académicos y catálogo de equipamiento.</p></div>
+      </div>
+      {error && <div className="alert error">{error}</div>}
+      {mensaje && <div className="alert success">{mensaje}</div>}
+      <div className="configuration-grid">
+        <section className="panel">
+          <h2>Períodos Académicos</h2>
+          <form className="catalog-form" onSubmit={guardarPeriodo}>
+            <label>Nombre<input value={periodo.nombre} maxLength="100" required onChange={(event) => setPeriodo({ ...periodo, nombre: event.target.value })} /></label>
+            <label>Fecha de inicio<input type="date" value={periodo.fecha_inicio} required onChange={(event) => setPeriodo({ ...periodo, fecha_inicio: event.target.value })} /></label>
+            <label>Fecha de finalización<input type="date" value={periodo.fecha_fin} required onChange={(event) => setPeriodo({ ...periodo, fecha_fin: event.target.value })} /></label>
+            <label>Estado<select value={periodo.estado} onChange={(event) => setPeriodo({ ...periodo, estado: event.target.value })}><option value="planificado">Planificado</option><option value="activo">Activo</option><option value="cerrado">Cerrado</option></select></label>
+            <button className="primary">{editando ? "Guardar Cambios" : "Crear Período"}</button>
+          </form>
+          <div className="catalog-list">
+            {periodos.map((item) => (
+              <article key={item.id_periodo}>
+                <div><strong>{item.nombre}</strong><small>{display(item.fecha_inicio, "fecha_uso")} – {display(item.fecha_fin, "fecha_uso")} · {title(item.estado)}</small></div>
+                <button onClick={() => { setEditando(item.id_periodo); setPeriodo({ nombre: item.nombre, fecha_inicio: String(item.fecha_inicio).slice(0, 10), fecha_fin: String(item.fecha_fin).slice(0, 10), estado: item.estado }); }}>Editar</button>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section className="panel">
+          <h2>Catálogo de Equipamiento</h2>
+          <form className="catalog-form" onSubmit={guardarEquipo}>
+            <label>Nombre<input value={equipo.nombre} maxLength="100" required onChange={(event) => setEquipo({ ...equipo, nombre: event.target.value })} /></label>
+            <label>Descripción<textarea value={equipo.descripcion} maxLength="300" onChange={(event) => setEquipo({ ...equipo, descripcion: event.target.value })} /></label>
+            <button className="primary">Agregar Equipamiento</button>
+          </form>
+          <div className="catalog-list">
+            {equipos.map((item) => <article key={item.id_equipamiento}><div><strong>{item.nombre}</strong><small>{item.descripcion || "Sin descripción"}</small></div></article>)}
+          </div>
+          <h3>Asignar a un Aula</h3>
+          <form className="catalog-form" onSubmit={asignarEquipo}>
+            <label>Aula<select required value={asignacionEquipo.id_aula} onChange={(event) => setAsignacionEquipo({ ...asignacionEquipo, id_aula: event.target.value })}><option value="">Seleccione un aula</option>{aulas.map((item) => <option key={item.id_aula} value={item.id_aula}>{item.edificio} · {item.nombre}</option>)}</select></label>
+            <label>Equipamiento<select required value={asignacionEquipo.id_equipamiento} onChange={(event) => setAsignacionEquipo({ ...asignacionEquipo, id_equipamiento: event.target.value })}><option value="">Seleccione un recurso</option>{equipos.map((item) => <option key={item.id_equipamiento} value={item.id_equipamiento}>{item.nombre}</option>)}</select></label>
+            <label>Cantidad<input type="number" min="1" max="1000" required value={asignacionEquipo.cantidad} onChange={(event) => setAsignacionEquipo({ ...asignacionEquipo, cantidad: event.target.value })} /></label>
+            <button>Registrar en el Aula</button>
+          </form>
+        </section>
+      </div>
+    </>
+  );
+}
+
+/** Centro personal de avisos; permite leer uno o limpiar todos sin recargar. */
+function Notifications() {
+  const [rows, setRows] = useState([]);
+  const [error, setError] = useState("");
+  // Consulta nuevamente para que el contador de no leídas nunca quede obsoleto.
+  const cargar = async () => {
+    try { setRows((await api.get("/reportes/notificaciones")).data); setError(""); }
+    catch (err) { setError(err.response?.data?.mensaje || "No se pudieron cargar las notificaciones."); }
+  };
+  useEffect(() => { cargar(); }, []);
+  // Marca un aviso propio y actualiza la lista con la respuesta persistida.
+  const leer = async (id) => { await api.patch(`/reportes/notificaciones/${id}/leer`); await cargar(); };
+  // Permite limpiar la bandeja completa con una sola acción accesible.
+  const leerTodas = async () => { await api.patch("/reportes/notificaciones/leer-todas"); await cargar(); };
+  return (
+    <>
+      <div className="page-heading"><div><p className="eyebrow">Actividad</p><h1>Notificaciones</h1><p className="muted">Avisos sobre préstamos y cambios del sistema.</p></div><button onClick={leerTodas} disabled={!rows.some((item) => !item.leida)}>Marcar Todas como Leídas</button></div>
+      {error && <div className="alert error">{error}</div>}
+      <section className="panel catalog-list">{rows.length ? rows.map((item) => <article className={item.leida ? "" : "unread"} key={item.id_notificacion}><div><strong>{title(item.tipo)}</strong><p>{item.mensaje}</p><small>{new Date(item.fecha_creacion).toLocaleString("es-CR")}</small></div>{!item.leida && <button onClick={() => leer(item.id_notificacion)}>Marcar como Leída</button>}</article>) : <div className="empty">No hay notificaciones.</div>}</section>
+    </>
+  );
+}
+
 /** Consulta reportes, permite exportarlos como CSV e imprimirlos como PDF. */
 function Reports() {
   const [type, setType] = useState("uso-aulas");
   const [rows, setRows] = useState([]);
   const [error, setError] = useState("");
+  const [filters, setFilters] = useState({ fecha_inicio: "", fecha_fin: "", estado: "", id_aula: "", id_usuario: "", id_periodo: "" });
+  const [catalogs, setCatalogs] = useState({ aulas: [], usuarios: [], periodos: [] });
+
+  // Los catálogos permiten filtrar por nombres comprensibles y no por números memorizados.
+  useEffect(() => {
+    Promise.all([api.get("/aulas"), api.get("/usuarios"), api.get("/asignaciones/periodos")])
+      .then(([aulas, usuarios, periodos]) => setCatalogs({ aulas: aulas.data, usuarios: usuarios.data, periodos: periodos.data }))
+      .catch(() => setError("No se pudieron cargar todos los filtros del reporte."));
+  }, []);
 
   // Solicita a la API el reporte actualmente seleccionado.
   const run = async () => {
     try {
-      const { data } = await api.get(`/reportes/${type}`);
+      const params = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
+      if (type === "disponibilidad-semanal" && !params.id_periodo) {
+        setError("Seleccione un período académico para consultar la ocupación.");
+        return;
+      }
+      const { data } = await api.get(`/reportes/${type}`, { params });
       setRows(data);
       setError("");
     } catch (err) {
@@ -1415,7 +1665,31 @@ function Reports() {
             Asignaciones por docente
           </option>
           <option value="prestamos-por-estado">Préstamos por estado</option>
+          <option value="historial-prestamos">Historial de préstamos</option>
+          <option value="disponibilidad-semanal">Ocupación por período</option>
         </select>
+
+        <select value={filters.id_periodo} onChange={(event) => setFilters({ ...filters, id_periodo: event.target.value })}>
+          <option value="">Todos los períodos</option>
+          {catalogs.periodos.map((item) => <option value={item.id_periodo} key={item.id_periodo}>{item.nombre}</option>)}
+        </select>
+
+        <select value={filters.id_aula} onChange={(event) => setFilters({ ...filters, id_aula: event.target.value })}>
+          <option value="">Todas las aulas</option>
+          {catalogs.aulas.map((item) => <option value={item.id_aula} key={item.id_aula}>{item.edificio} · {item.nombre}</option>)}
+        </select>
+
+        <select value={filters.id_usuario} onChange={(event) => setFilters({ ...filters, id_usuario: event.target.value })}>
+          <option value="">Todos los usuarios</option>
+          {catalogs.usuarios.map((item) => <option value={item.id_usuario} key={item.id_usuario}>{item.nombre} {item.apellido}</option>)}
+        </select>
+
+        <select value={filters.estado} onChange={(event) => setFilters({ ...filters, estado: event.target.value })}>
+          <option value="">Todos los estados</option><option value="pendiente">Pendiente</option><option value="aprobado">Aprobado</option><option value="rechazado">Rechazado</option><option value="cancelado">Cancelado</option>
+        </select>
+
+        <label className="compact-label">Desde<input type="date" value={filters.fecha_inicio} onChange={(event) => setFilters({ ...filters, fecha_inicio: event.target.value })} /></label>
+        <label className="compact-label">Hasta<input type="date" min={filters.fecha_inicio} value={filters.fecha_fin} onChange={(event) => setFilters({ ...filters, fecha_fin: event.target.value })} /></label>
 
         <button className="primary" onClick={run}>
           Generar reporte
@@ -1529,7 +1803,8 @@ function App() {
   const allowed = modules.filter(
     ([id]) =>
       !(id === "usuarios" && user.rol === "docente") &&
-      !(id === "reportes" && user.rol === "docente"),
+      !(id === "reportes" && user.rol === "docente") &&
+      !(id === "configuracion" && user.rol !== "administrador"),
   );
 
   // Cierra sesión eliminando el JWT y cualquier información local del usuario.
@@ -1614,6 +1889,10 @@ function App() {
           <ReservationsHub user={user} onChanged={loadStats} />
         ) : page === "reportes" ? (
           <Reports />
+        ) : page === "notificaciones" ? (
+          <Notifications />
+        ) : page === "configuracion" ? (
+          <Configuration />
         ) : (
           <DataModule kind={page} user={user} onChanged={loadStats} />
         )}

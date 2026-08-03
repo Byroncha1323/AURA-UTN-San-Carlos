@@ -234,6 +234,9 @@ select:focus {
   color: #1d304b;
   background: linear-gradient(180deg, #dce8f5, #edf3fa);
   border-right: 1px solid #cad8e8;
+  /* En pantallas bajas el menú se desplaza para que ninguna opción quede cortada. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .brand {
@@ -1399,6 +1402,68 @@ tbody tr:hover {
   }
 }
 
+/* CATÁLOGOS: dos paneles equilibrados para períodos y equipamiento. */
+.configuration-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+/* FORMULARIO DE CATÁLOGO: campos apilados para reducir errores de lectura. */
+.catalog-form {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.catalog-form label,
+.compact-label {
+  display: grid;
+  gap: 6px;
+  color: #34465e;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.catalog-list {
+  display: grid;
+  gap: 9px;
+}
+
+.catalog-list article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px;
+  border: 1px solid #dce5f0;
+  border-radius: 12px;
+}
+
+.catalog-list article.unread {
+  border-left: 4px solid #0067b1;
+  background: #f1f7ff;
+}
+
+.catalog-list article div,
+.catalog-list article small {
+  display: block;
+}
+
+.filter-number {
+  width: 155px;
+}
+
+.filter-equipment {
+  width: 190px;
+}
+
+.alert.success {
+  border-color: #8bc5a8;
+  background: #edf9f2;
+  color: #175d3b;
+}
+
 /* =========================================================
    TABLETAS
    ========================================================= */
@@ -1462,6 +1527,10 @@ tbody tr:hover {
 
   .booking-summary {
     grid-column: auto;
+  }
+
+  .configuration-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1545,6 +1614,8 @@ tbody tr:hover {
 
   .aulas-toolbar .search,
   .filter-select,
+  .filter-number,
+  .filter-equipment,
   .aulas-toolbar button {
     width: 100%;
     min-width: 100%;
