@@ -171,7 +171,7 @@ npm --prefix server audit --omit=dev
 ```
 
 El comando único ejecuta ESLint, genera el paquete de producción y corre las
-48 pruebas automatizadas de calendario, jornadas, interfaz, ortografía, PDF, validación, autenticación, autorización, edición,
+52 pruebas automatizadas de calendario, jornadas, interfaz, ortografía, PDF, validación, autenticación, autorización, edición,
 encabezados HTTP, CORS, límites de carga y configuración segura.
 
 Antes de esas etapas también ejecuta `audit:comments`. Este auditor recorre las

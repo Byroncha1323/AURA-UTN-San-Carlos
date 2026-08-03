@@ -188,12 +188,12 @@ envían separados del SQL y disminuye el riesgo de inyección.
   lateral para que nunca vuelva a tapar el calendario.
 
 `npm run check` ejecuta ESLint, crea la compilación de producción y corre las
-48 pruebas. La entrega solo se considera correcta si las tres etapas terminan
+52 pruebas. La entrega solo se considera correcta si las tres etapas terminan
 sin errores.
 
 La misma orden inicia con `audit:comments`, que exige documentación inmediata
 para cada función declarada. En la revisión final se verificaron 36 archivos de
-código propio, 5.666 líneas y 500 bloques explicativos. Los comentarios describen intención,
+código propio, 5.866 líneas y 510 bloques explicativos. Los comentarios describen intención,
 entrada, protección y resultado; no repiten mecánicamente cada símbolo.
 
 ## 9. Orden recomendado para estudiar el código

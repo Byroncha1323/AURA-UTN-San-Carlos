@@ -43,7 +43,7 @@ Fecha de verificación: 2 de agosto de 2026. Fuentes: avance ITI-524, guía form
 | RNF-006 | Navegadores modernos | HTML/CSS/JS estándar; Safari requiere un equipo Apple | Verificación manual pendiente de entorno |
 | RNF-007 | Interfaz intuitiva | Flujo numerado, selectores, mensajes y diseño adaptable | Cumple |
 | RNF-008 | Escalabilidad | Capas React/API/controladores/SQL y configuración por ambiente | Cumple |
-| RNF-009 | Mantenibilidad | 500 bloques explicativos, auditor automático y ESLint | Cumple |
+| RNF-009 | Mantenibilidad | 510 bloques explicativos, auditor automático y ESLint | Cumple |
 | RNF-010 | Integridad | PK/FK/CHECK/índices, transiciones y validación doble | Cumple |
 | RNF-011 | Auditoría | Middleware y tabla Auditoria para mutaciones | Cumple |
 | RNF-012 | Portabilidad | `.env`, modo demo y compilación Vite | Cumple |
@@ -52,10 +52,10 @@ Fecha de verificación: 2 de agosto de 2026. Fuentes: avance ITI-524, guía form
 
 ## Verificación Ejecutada
 
-- `npm run audit:comments`: 38 archivos, 5666 líneas y 500 bloques explicativos.
+- `npm run audit:comments`: 38 archivos, 5866 líneas y 510 bloques explicativos.
 - `npm run lint`: aprobado sin errores.
 - `npm run build`: aprobado; 73 módulos transformados.
-- `npm test`: 48 de 48 pruebas aprobadas.
+- `npm test`: 52 de 52 pruebas aprobadas.
 - Se cubren entradas maliciosas, caracteres especiales, JWT, roles, CORS, encabezados, tamaño, concurrencia, calendario UTN, horarios, períodos, equipamiento, filtros, historial, notificaciones y recuperación.
 
 ## Límites que Deben Explicarse con Honestidad

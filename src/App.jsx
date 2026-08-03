@@ -164,15 +164,55 @@ const leerUsuarioGuardado = () => {
   }
 };
 
-// Validación inmediata para explicar errores antes de enviar los datos a la API.
-const validarFormulario = (kind, form, editing = false) => {
-  const errores = [];
+// Caracteres de control, etiquetas y llaves no aportan información académica y
+// suelen aparecer por error al copiar texto o durante intentos de inyección.
+const contieneCaracteresNoPermitidos = (value = "") =>
+  [...String(value)].some((character) => {
+    const code = character.charCodeAt(0);
+    const controlInvisible = (code < 32 && ![9, 10, 13].includes(code)) || code === 127;
+    return controlInvisible || "<>{}".includes(character);
+  });
+
+// Devuelve mensajes por campo para colocarlos justo encima del control incorrecto.
+const validarCamposFormulario = (kind, form, editing = false) => {
+  const errores = {};
+  const requeridos = {
+    aulas: ["nombre", "edificio", "tipo"],
+    asignaciones: ["id_aula", "id_periodo", "id_docente", "nombre_grupo", "dia_semana", "hora_inicio", "hora_fin"],
+    prestamos: ["id_aula", "fecha_uso", "hora_inicio", "hora_fin", "motivo"],
+    usuarios: ["nombre", "apellido", "correo", "rol", ...(editing ? [] : ["contrasena"])],
+  }[kind] || [];
+
+  // Primero informa los datos incompletos con el nombre visible de cada campo.
+  requeridos.forEach((key) => {
+    if (!String(form[key] ?? "").trim()) {
+      errores[key] = `${title(key)} es obligatorio. Complete este dato antes de guardar.`;
+    }
+  });
+
+  // Nombres personales: se admiten tildes, espacios, apóstrofo y guion.
+  if (kind === "usuarios") {
+    ["nombre", "apellido"].forEach((key) => {
+      const value = String(form[key] || "").trim();
+      if (value && !/^[\p{L}][\p{L}\p{M}' -]{1,79}$/u.test(value)) {
+        errores[key] = `${title(key)} debe usar entre 2 y 80 letras; puede incluir espacios, apóstrofo o guion.`;
+      }
+    });
+  }
+
+  // Textos operativos permiten puntuación normal, pero no controles, etiquetas ni llaves.
+  ["nombre", "edificio", "nombre_grupo", "descripcion", "observaciones", "motivo"].forEach((key) => {
+    const value = String(form[key] || "");
+    if (value && contieneCaracteresNoPermitidos(value)) {
+      errores[key] = `${title(key)} no debe incluir <, >, {, } ni caracteres de control.`;
+    }
+  });
 
   if (
     kind === "usuarios" &&
     !/^[a-z0-9._%+-]+@utn\.ac\.cr$/i.test(form.correo)
   ) {
-    errores.push("El correo debe ser institucional: @utn.ac.cr.");
+    errores.correo = "Use un correo institucional completo, por ejemplo nombre@utn.ac.cr.";
   }
 
   if (
@@ -182,9 +222,7 @@ const validarFormulario = (kind, form, editing = false) => {
       form.contrasena,
     )
   ) {
-    errores.push(
-      "La contraseña requiere 10 caracteres, mayúscula, minúscula, número y símbolo.",
-    );
+    errores.contrasena = "Use de 10 a 72 caracteres e incluya mayúscula, minúscula, número y símbolo.";
   }
 
   if (
@@ -194,29 +232,43 @@ const validarFormulario = (kind, form, editing = false) => {
       Number(form.capacidad) < 1 ||
       Number(form.capacidad) > 500)
   ) {
-    errores.push("La capacidad debe estar entre 1 y 500.");
+    errores.capacidad = "Escriba un número entero entre 1 y 500; no use letras ni decimales.";
+  }
+
+  if (kind === "aulas" && form.piso !== "" && (!Number.isInteger(Number(form.piso)) || Number(form.piso) < 1 || Number(form.piso) > 20)) {
+    errores.piso = "Escriba un piso entero entre 1 y 20; déjelo vacío si la fuente no lo indica.";
+  }
+
+  if (kind === "usuarios" && form.telefono && !/^[0-9 +()-]{7,20}$/.test(form.telefono)) {
+    errores.telefono = "Use de 7 a 20 caracteres: números, espacios, +, paréntesis o guion.";
   }
 
   if (
     ["prestamos", "asignaciones"].includes(kind) &&
     !horarioInstitucionalValido(form.hora_inicio, form.hora_fin)
   ) {
-    errores.push("El horario debe quedar dentro de 08:00–11:30, 13:00–17:00 o 18:00–21:30.");
+    const message = "Seleccione inicio y final dentro de una sola jornada: 08:00–11:30, 13:00–17:00 o 18:00–21:30.";
+    errores.hora_inicio = message;
+    errores.hora_fin = message;
   }
 
   if (
     kind === "prestamos" &&
     form.fecha_uso < new Date().toISOString().slice(0, 10)
   ) {
-    errores.push("No se permiten préstamos con fecha pasada.");
+    errores.fecha_uso = "Seleccione hoy o una fecha futura habilitada por el calendario institucional.";
   }
 
   if (kind === "prestamos" && form.motivo.trim().length < 10) {
-    errores.push("Explique el motivo con al menos 10 caracteres.");
+    errores.motivo = "Explique el motivo con 10 a 500 caracteres; indique actividad, curso o propósito.";
   }
 
   return errores;
 };
+
+// Conserva una lista resumida para el aviso general y las pruebas existentes.
+const validarFormulario = (kind, form, editing = false) =>
+  [...new Set(Object.values(validarCamposFormulario(kind, form, editing)))];
 
 /** Pantalla de acceso: envía credenciales y guarda la sesión emitida por la API. */
 function Login({ onLogin }) {
@@ -226,12 +278,26 @@ function Login({ onLogin }) {
   const [loading, setLoading] = useState(false);
   const [recuperando, setRecuperando] = useState(false);
   const [mensaje, setMensaje] = useState("");
+  const [erroresCampos, setErroresCampos] = useState({});
+
+  // Explica por separado el correo y la contraseña antes de llamar a la API.
+  const validarAcceso = () => {
+    const errores = {};
+    if (!correo.trim()) errores.correo = "El correo es obligatorio. Use su cuenta institucional @utn.ac.cr.";
+    else if (!/^[a-z0-9._%+-]+@utn\.ac\.cr$/i.test(correo.trim())) errores.correo = "Use un correo como nombre@utn.ac.cr; no se aceptan otros dominios.";
+    if (!recuperando && !contrasena) errores.contrasena = "La contraseña es obligatoria. Escríbala exactamente como fue asignada.";
+    else if (!recuperando && /^\s|\s$/.test(contrasena)) errores.contrasena = "La contraseña no debe comenzar ni terminar con espacios.";
+    return errores;
+  };
 
   // Se ejecuta al pulsar Entrar; nunca decide permisos, solo solicita el JWT.
   const submit = async (event) => {
     event.preventDefault();
-    setLoading(true);
     setError("");
+    const errores = validarAcceso();
+    setErroresCampos(errores);
+    if (Object.keys(errores).length) return;
+    setLoading(true);
 
     try {
       const { data } = await api.post("/auth/login", {
@@ -257,10 +323,9 @@ function Login({ onLogin }) {
     event.preventDefault();
     setError("");
     setMensaje("");
-    if (!/^[a-z0-9._%+-]+@utn\.ac\.cr$/i.test(correo)) {
-      setError("Ingrese un correo institucional @utn.ac.cr.");
-      return;
-    }
+    const errores = validarAcceso();
+    setErroresCampos(errores);
+    if (errores.correo) return;
     setLoading(true);
     try {
       const { data } = await api.post("/auth/recuperar-contrasena", { correo });
@@ -296,7 +361,7 @@ function Login({ onLogin }) {
 
       {/* ACCESO: formulario controlado; React conserva correo, contraseña y error. */}
       <section className="login-panel">
-        <form className="login-card" onSubmit={recuperando ? recuperar : submit}>
+        <form className="login-card" onSubmit={recuperando ? recuperar : submit} noValidate>
           <div className="mobile-brand">AU</div>
           <p className="eyebrow">Bienvenido</p>
           <h2>{recuperando ? "Recuperar contraseña" : "Iniciar sesión"}</h2>
@@ -306,10 +371,18 @@ function Login({ onLogin }) {
 
           <label>
             Correo institucional
+            {erroresCampos.correo && <span className="field-error" id="login-correo-error">{erroresCampos.correo}</span>}
             <input
               type="email"
+              name="correo"
               value={correo}
-              onChange={(event) => setCorreo(event.target.value)}
+              onChange={(event) => {
+                setCorreo(event.target.value);
+                setErroresCampos((actual) => ({ ...actual, correo: "" }));
+              }}
+              onBlur={() => setErroresCampos(validarAcceso())}
+              aria-invalid={Boolean(erroresCampos.correo)}
+              aria-describedby={erroresCampos.correo ? "login-correo-error" : undefined}
               placeholder="nombre@utn.ac.cr"
               required
             />
@@ -318,10 +391,18 @@ function Login({ onLogin }) {
           {!recuperando && (
             <label>
               Contraseña
+              {erroresCampos.contrasena && <span className="field-error" id="login-contrasena-error">{erroresCampos.contrasena}</span>}
               <input
                 type="password"
+                name="contrasena"
                 value={contrasena}
-                onChange={(event) => setContrasena(event.target.value)}
+                onChange={(event) => {
+                  setContrasena(event.target.value);
+                  setErroresCampos((actual) => ({ ...actual, contrasena: "" }));
+                }}
+                onBlur={() => setErroresCampos(validarAcceso())}
+                aria-invalid={Boolean(erroresCampos.contrasena)}
+                aria-describedby={erroresCampos.contrasena ? "login-contrasena-error" : undefined}
                 placeholder="••••••••"
                 required
               />
@@ -343,6 +424,7 @@ function Login({ onLogin }) {
               setRecuperando(!recuperando);
               setError("");
               setMensaje("");
+              setErroresCampos({});
             }}
           >
             {recuperando ? "Volver al inicio de sesión" : "¿Olvidaste tu contraseña?"}
@@ -419,6 +501,7 @@ function DataModule({ kind, user, onChanged }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyForms[kind]);
   const [editingId, setEditingId] = useState(null);
+  const [erroresCampos, setErroresCampos] = useState({});
 
   const [catalogs, setCatalogs] = useState({
     aulas: [],
@@ -455,6 +538,7 @@ function DataModule({ kind, user, onChanged }) {
 
   // Mantiene inicio y final dentro de la misma jornada al editar formularios administrativos.
   const actualizarHora = (key, value) => {
+    setErroresCampos((actual) => ({ ...actual, hora_inicio: "", hora_fin: "" }));
     if (key === "hora_inicio") {
       const finalesPermitidos = obtenerHorasFin(value);
       setForm({
@@ -467,6 +551,18 @@ function DataModule({ kind, user, onChanged }) {
       return;
     }
     setForm({ ...form, [key]: value });
+  };
+
+  // Actualiza un campo y retira su aviso mientras la persona intenta corregirlo.
+  const actualizarCampo = (key, value) => {
+    setForm({ ...form, [key]: value });
+    setErroresCampos((actual) => ({ ...actual, [key]: "" }));
+  };
+
+  // Al salir de un control muestra únicamente el mensaje asociado a ese dato.
+  const validarCampoVisible = (key) => {
+    const nuevos = validarCamposFormulario(kind, form, Boolean(editingId));
+    setErroresCampos((actual) => ({ ...actual, [key]: nuevos[key] || "" }));
   };
 
   // Actualiza la hora mostrada en aulas sin recargar toda la página.
@@ -489,6 +585,7 @@ function DataModule({ kind, user, onChanged }) {
     setOpen(false);
     setEditingId(null);
     setForm(emptyForms[kind]);
+    setErroresCampos({});
   }, [kind]);
 
   // Consulta el listado principal y, para aulas, también sus movimientos actuales.
@@ -857,6 +954,8 @@ function DataModule({ kind, user, onChanged }) {
     setError("");
 
     const errores = validarFormulario(kind, form, Boolean(editingId));
+    const erroresPorCampo = validarCamposFormulario(kind, form, Boolean(editingId));
+    setErroresCampos(erroresPorCampo);
 
     if (errores.length) {
       setError(errores.join(" "));
@@ -872,6 +971,7 @@ function DataModule({ kind, user, onChanged }) {
       setForm(emptyForms[kind]);
       setOpen(false);
       setEditingId(null);
+      setErroresCampos({});
       await load();
       onChanged();
     } catch (err) {
@@ -899,6 +999,7 @@ function DataModule({ kind, user, onChanged }) {
     setForm(editable);
     setOpen(true);
     setError("");
+    setErroresCampos({});
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -986,9 +1087,11 @@ function DataModule({ kind, user, onChanged }) {
                 setOpen(false);
                 setEditingId(null);
                 setForm(emptyForms[kind]);
+                setErroresCampos({});
               } else {
                 setEditingId(null);
                 setForm(emptyForms[kind]);
+                setErroresCampos({});
                 setOpen(true);
               }
             }}
@@ -1000,19 +1103,26 @@ function DataModule({ kind, user, onChanged }) {
 
       {/* FORMULARIO DINÁMICO: los campos cambian según aulas, asignaciones, préstamos o usuarios. */}
       {open && (
-        <form className="panel form-grid print-hidden" onSubmit={save}>
+        <form className="panel form-grid print-hidden" onSubmit={save} noValidate autoComplete="off">
           {Object.entries(form)
             .filter(([key]) => !(editingId && key === "contrasena"))
             .map(([key, value]) => (
             <label key={key}>
               {title(key)}
+              {erroresCampos[key] && (
+                <span className="field-error" id={`${kind}-${key}-error`} role="alert">
+                  {erroresCampos[key]}
+                </span>
+              )}
 
               {key === "tipo" ? (
                 <select
+                  name={key}
                   value={value}
-                  onChange={(event) =>
-                    setForm({ ...form, [key]: event.target.value })
-                  }
+                  onChange={(event) => actualizarCampo(key, event.target.value)}
+                  onBlur={() => validarCampoVisible(key)}
+                  aria-invalid={Boolean(erroresCampos[key])}
+                  aria-describedby={erroresCampos[key] ? `${kind}-${key}-error` : undefined}
                 >
                   <option value="aula">Aula</option>
                   <option value="laboratorio">Laboratorio</option>
@@ -1023,10 +1133,12 @@ function DataModule({ kind, user, onChanged }) {
                 </select>
               ) : key === "rol" ? (
                 <select
+                  name={key}
                   value={value}
-                  onChange={(event) =>
-                    setForm({ ...form, [key]: event.target.value })
-                  }
+                  onChange={(event) => actualizarCampo(key, event.target.value)}
+                  onBlur={() => validarCampoVisible(key)}
+                  aria-invalid={Boolean(erroresCampos[key])}
+                  aria-describedby={erroresCampos[key] ? `${kind}-${key}-error` : undefined}
                 >
                   <option value="docente">Docente</option>
                   <option value="coordinador">Coordinador</option>
@@ -1034,10 +1146,12 @@ function DataModule({ kind, user, onChanged }) {
                 </select>
               ) : key === "dia_semana" ? (
                 <select
+                  name={key}
                   value={value}
-                  onChange={(event) =>
-                    setForm({ ...form, [key]: event.target.value })
-                  }
+                  onChange={(event) => actualizarCampo(key, event.target.value)}
+                  onBlur={() => validarCampoVisible(key)}
+                  aria-invalid={Boolean(erroresCampos[key])}
+                  aria-describedby={erroresCampos[key] ? `${kind}-${key}-error` : undefined}
                 >
                   {[
                     ["Lunes", "Lunes"],
@@ -1052,10 +1166,12 @@ function DataModule({ kind, user, onChanged }) {
                 </select>
               ) : key === "id_aula" ? (
                 <select
+                  name={key}
                   value={value}
-                  onChange={(event) =>
-                    setForm({ ...form, [key]: event.target.value })
-                  }
+                  onChange={(event) => actualizarCampo(key, event.target.value)}
+                  onBlur={() => validarCampoVisible(key)}
+                  aria-invalid={Boolean(erroresCampos[key])}
+                  aria-describedby={erroresCampos[key] ? `${kind}-${key}-error` : undefined}
                   required
                 >
                   <option value="">Seleccione un espacio</option>
@@ -1068,10 +1184,12 @@ function DataModule({ kind, user, onChanged }) {
                 </select>
               ) : key === "id_docente" ? (
                 <select
+                  name={key}
                   value={value}
-                  onChange={(event) =>
-                    setForm({ ...form, [key]: event.target.value })
-                  }
+                  onChange={(event) => actualizarCampo(key, event.target.value)}
+                  onBlur={() => validarCampoVisible(key)}
+                  aria-invalid={Boolean(erroresCampos[key])}
+                  aria-describedby={erroresCampos[key] ? `${kind}-${key}-error` : undefined}
                   required
                 >
                   <option value="">Seleccione un docente</option>
@@ -1093,10 +1211,12 @@ function DataModule({ kind, user, onChanged }) {
                 </select>
               ) : key === "id_periodo" ? (
                 <select
+                  name={key}
                   value={value}
-                  onChange={(event) =>
-                    setForm({ ...form, [key]: event.target.value })
-                  }
+                  onChange={(event) => actualizarCampo(key, event.target.value)}
+                  onBlur={() => validarCampoVisible(key)}
+                  aria-invalid={Boolean(erroresCampos[key])}
+                  aria-describedby={erroresCampos[key] ? `${kind}-${key}-error` : undefined}
                   required
                 >
                   <option value="">Seleccione un período</option>
@@ -1108,19 +1228,20 @@ function DataModule({ kind, user, onChanged }) {
                   ))}
                 </select>
               ) : key === "hora_inicio" ? (
-                <select value={value} onChange={(event) => actualizarHora(key, event.target.value)} required>
+                <select name={key} value={value} onChange={(event) => actualizarHora(key, event.target.value)} onBlur={() => validarCampoVisible(key)} aria-invalid={Boolean(erroresCampos[key])} aria-describedby={erroresCampos[key] ? `${kind}-${key}-error` : undefined} required>
                   {HORAS_INICIO.map((hora) => (
                     <option value={hora} key={hora}>{describirHoraInicio(hora)}</option>
                   ))}
                 </select>
               ) : key === "hora_fin" ? (
-                <select value={value} onChange={(event) => actualizarHora(key, event.target.value)} required>
+                <select name={key} value={value} onChange={(event) => actualizarHora(key, event.target.value)} onBlur={() => validarCampoVisible(key)} aria-invalid={Boolean(erroresCampos[key])} aria-describedby={erroresCampos[key] ? `${kind}-${key}-error` : undefined} required>
                   {obtenerHorasFin(form.hora_inicio).map((hora) => (
                     <option value={hora} key={hora}>{hora}</option>
                   ))}
                 </select>
               ) : (
                 <input
+                  name={key}
                   type={
                     key.includes("fecha")
                       ? "date"
@@ -1135,9 +1256,11 @@ function DataModule({ kind, user, onChanged }) {
                             : "text"
                   }
                   value={value}
-                  onChange={(event) =>
-                    setForm({ ...form, [key]: event.target.value })
-                  }
+                  onChange={(event) => actualizarCampo(key, event.target.value)}
+                  onBlur={() => validarCampoVisible(key)}
+                  aria-invalid={Boolean(erroresCampos[key])}
+                  aria-describedby={erroresCampos[key] ? `${kind}-${key}-error` : undefined}
+                  autoComplete={key === "contrasena" ? "new-password" : key === "correo" ? "off" : undefined}
                   required={
                     !(editingId && key === "contrasena") &&
                     ![
@@ -1449,6 +1572,9 @@ function Configuration() {
   const [editando, setEditando] = useState(null);
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
+  const [erroresPeriodo, setErroresPeriodo] = useState({});
+  const [erroresEquipo, setErroresEquipo] = useState({});
+  const [erroresAsignacion, setErroresAsignacion] = useState({});
 
   // Recarga ambos catálogos y deja cada respuesta aislada para informar fallos.
   const cargar = async () => {
@@ -1474,16 +1600,21 @@ function Configuration() {
     event.preventDefault();
     setMensaje("");
     setError("");
-    if (periodo.fecha_inicio > periodo.fecha_fin) {
-      setError("La fecha de inicio no puede quedar después de la fecha final.");
-      return;
-    }
+    const errores = {};
+    if (!periodo.nombre.trim()) errores.nombre = "El nombre es obligatorio; use por ejemplo I Cuatrimestre 2026.";
+    else if (contieneCaracteresNoPermitidos(periodo.nombre)) errores.nombre = "No use <, >, {, } ni caracteres de control.";
+    if (!periodo.fecha_inicio) errores.fecha_inicio = "Seleccione la fecha de inicio del período.";
+    if (!periodo.fecha_fin) errores.fecha_fin = "Seleccione la fecha de finalización del período.";
+    if (periodo.fecha_inicio && periodo.fecha_fin && periodo.fecha_inicio > periodo.fecha_fin) errores.fecha_fin = "La fecha final debe ser igual o posterior a la fecha de inicio.";
+    setErroresPeriodo(errores);
+    if (Object.keys(errores).length) return;
     try {
       if (editando) await api.put(`/configuracion/periodos/${editando}`, periodo);
       else await api.post("/configuracion/periodos", periodo);
       setMensaje(editando ? "Período actualizado correctamente." : "Período creado correctamente.");
       setPeriodo(periodoVacio);
       setEditando(null);
+      setErroresPeriodo({});
       await cargar();
     } catch (err) {
       setError(err.response?.data?.mensaje || "No se pudo guardar el período.");
@@ -1495,9 +1626,16 @@ function Configuration() {
     event.preventDefault();
     setMensaje("");
     setError("");
+    const errores = {};
+    if (!equipo.nombre.trim()) errores.nombre = "El nombre del equipamiento es obligatorio; use por ejemplo Proyector.";
+    else if (contieneCaracteresNoPermitidos(equipo.nombre)) errores.nombre = "No use <, >, {, } ni caracteres de control.";
+    if (contieneCaracteresNoPermitidos(equipo.descripcion)) errores.descripcion = "No use <, >, {, } ni caracteres de control.";
+    setErroresEquipo(errores);
+    if (Object.keys(errores).length) return;
     try {
       await api.post("/configuracion/equipamiento", equipo);
       setEquipo(equipoVacio);
+      setErroresEquipo({});
       setMensaje("Equipamiento agregado al catálogo.");
       await cargar();
     } catch (err) {
@@ -1510,11 +1648,18 @@ function Configuration() {
     event.preventDefault();
     setMensaje("");
     setError("");
+    const errores = {};
+    if (!asignacionEquipo.id_aula) errores.id_aula = "Seleccione el aula que recibirá el recurso.";
+    if (!asignacionEquipo.id_equipamiento) errores.id_equipamiento = "Seleccione un recurso del catálogo.";
+    if (!Number.isInteger(Number(asignacionEquipo.cantidad)) || Number(asignacionEquipo.cantidad) < 1 || Number(asignacionEquipo.cantidad) > 1000) errores.cantidad = "Use un número entero entre 1 y 1000; no use letras ni decimales.";
+    setErroresAsignacion(errores);
+    if (Object.keys(errores).length) return;
     try {
       await api.patch(`/aulas/${asignacionEquipo.id_aula}/equipamiento`, {
         equipamiento: [{ id_equipamiento: Number(asignacionEquipo.id_equipamiento), cantidad: Number(asignacionEquipo.cantidad) }],
       });
       setMensaje("Equipamiento registrado en el aula.");
+      setErroresAsignacion({});
       await cargar();
     } catch (err) {
       setError(err.response?.data?.mensaje || "No se pudo asignar el equipamiento.");
@@ -1531,10 +1676,10 @@ function Configuration() {
       <div className="configuration-grid">
         <section className="panel">
           <h2>Períodos Académicos</h2>
-          <form className="catalog-form" onSubmit={guardarPeriodo}>
-            <label>Nombre<input value={periodo.nombre} maxLength="100" required onChange={(event) => setPeriodo({ ...periodo, nombre: event.target.value })} /></label>
-            <label>Fecha de inicio<input type="date" value={periodo.fecha_inicio} required onChange={(event) => setPeriodo({ ...periodo, fecha_inicio: event.target.value })} /></label>
-            <label>Fecha de finalización<input type="date" value={periodo.fecha_fin} required onChange={(event) => setPeriodo({ ...periodo, fecha_fin: event.target.value })} /></label>
+          <form className="catalog-form" onSubmit={guardarPeriodo} noValidate>
+            <label>Nombre{erroresPeriodo.nombre && <span className="field-error">{erroresPeriodo.nombre}</span>}<input value={periodo.nombre} aria-invalid={Boolean(erroresPeriodo.nombre)} maxLength="100" required onChange={(event) => { setPeriodo({ ...periodo, nombre: event.target.value }); setErroresPeriodo({ ...erroresPeriodo, nombre: "" }); }} /></label>
+            <label>Fecha de inicio{erroresPeriodo.fecha_inicio && <span className="field-error">{erroresPeriodo.fecha_inicio}</span>}<input type="date" value={periodo.fecha_inicio} aria-invalid={Boolean(erroresPeriodo.fecha_inicio)} required onChange={(event) => { setPeriodo({ ...periodo, fecha_inicio: event.target.value }); setErroresPeriodo({ ...erroresPeriodo, fecha_inicio: "", fecha_fin: "" }); }} /></label>
+            <label>Fecha de finalización{erroresPeriodo.fecha_fin && <span className="field-error">{erroresPeriodo.fecha_fin}</span>}<input type="date" value={periodo.fecha_fin} aria-invalid={Boolean(erroresPeriodo.fecha_fin)} required onChange={(event) => { setPeriodo({ ...periodo, fecha_fin: event.target.value }); setErroresPeriodo({ ...erroresPeriodo, fecha_fin: "" }); }} /></label>
             <label>Estado<select value={periodo.estado} onChange={(event) => setPeriodo({ ...periodo, estado: event.target.value })}><option value="planificado">Planificado</option><option value="activo">Activo</option><option value="cerrado">Cerrado</option></select></label>
             <button className="primary">{editando ? "Guardar Cambios" : "Crear Período"}</button>
           </form>
@@ -1549,19 +1694,19 @@ function Configuration() {
         </section>
         <section className="panel">
           <h2>Catálogo de Equipamiento</h2>
-          <form className="catalog-form" onSubmit={guardarEquipo}>
-            <label>Nombre<input value={equipo.nombre} maxLength="100" required onChange={(event) => setEquipo({ ...equipo, nombre: event.target.value })} /></label>
-            <label>Descripción<textarea value={equipo.descripcion} maxLength="300" onChange={(event) => setEquipo({ ...equipo, descripcion: event.target.value })} /></label>
+          <form className="catalog-form" onSubmit={guardarEquipo} noValidate>
+            <label>Nombre{erroresEquipo.nombre && <span className="field-error">{erroresEquipo.nombre}</span>}<input value={equipo.nombre} aria-invalid={Boolean(erroresEquipo.nombre)} maxLength="100" required onChange={(event) => { setEquipo({ ...equipo, nombre: event.target.value }); setErroresEquipo({ ...erroresEquipo, nombre: "" }); }} /></label>
+            <label>Descripción{erroresEquipo.descripcion && <span className="field-error">{erroresEquipo.descripcion}</span>}<textarea value={equipo.descripcion} aria-invalid={Boolean(erroresEquipo.descripcion)} maxLength="300" onChange={(event) => { setEquipo({ ...equipo, descripcion: event.target.value }); setErroresEquipo({ ...erroresEquipo, descripcion: "" }); }} /></label>
             <button className="primary">Agregar Equipamiento</button>
           </form>
           <div className="catalog-list">
             {equipos.map((item) => <article key={item.id_equipamiento}><div><strong>{item.nombre}</strong><small>{item.descripcion || "Sin descripción"}</small></div></article>)}
           </div>
           <h3>Asignar a un Aula</h3>
-          <form className="catalog-form" onSubmit={asignarEquipo}>
-            <label>Aula<select required value={asignacionEquipo.id_aula} onChange={(event) => setAsignacionEquipo({ ...asignacionEquipo, id_aula: event.target.value })}><option value="">Seleccione un aula</option>{aulas.map((item) => <option key={item.id_aula} value={item.id_aula}>{item.edificio} · {item.nombre}</option>)}</select></label>
-            <label>Equipamiento<select required value={asignacionEquipo.id_equipamiento} onChange={(event) => setAsignacionEquipo({ ...asignacionEquipo, id_equipamiento: event.target.value })}><option value="">Seleccione un recurso</option>{equipos.map((item) => <option key={item.id_equipamiento} value={item.id_equipamiento}>{item.nombre}</option>)}</select></label>
-            <label>Cantidad<input type="number" min="1" max="1000" required value={asignacionEquipo.cantidad} onChange={(event) => setAsignacionEquipo({ ...asignacionEquipo, cantidad: event.target.value })} /></label>
+          <form className="catalog-form" onSubmit={asignarEquipo} noValidate>
+            <label>Aula{erroresAsignacion.id_aula && <span className="field-error">{erroresAsignacion.id_aula}</span>}<select required aria-invalid={Boolean(erroresAsignacion.id_aula)} value={asignacionEquipo.id_aula} onChange={(event) => { setAsignacionEquipo({ ...asignacionEquipo, id_aula: event.target.value }); setErroresAsignacion({ ...erroresAsignacion, id_aula: "" }); }}><option value="">Seleccione un aula</option>{aulas.map((item) => <option key={item.id_aula} value={item.id_aula}>{item.edificio} · {item.nombre}</option>)}</select></label>
+            <label>Equipamiento{erroresAsignacion.id_equipamiento && <span className="field-error">{erroresAsignacion.id_equipamiento}</span>}<select required aria-invalid={Boolean(erroresAsignacion.id_equipamiento)} value={asignacionEquipo.id_equipamiento} onChange={(event) => { setAsignacionEquipo({ ...asignacionEquipo, id_equipamiento: event.target.value }); setErroresAsignacion({ ...erroresAsignacion, id_equipamiento: "" }); }}><option value="">Seleccione un recurso</option>{equipos.map((item) => <option key={item.id_equipamiento} value={item.id_equipamiento}>{item.nombre}</option>)}</select></label>
+            <label>Cantidad{erroresAsignacion.cantidad && <span className="field-error">{erroresAsignacion.cantidad}</span>}<input type="number" min="1" max="1000" required aria-invalid={Boolean(erroresAsignacion.cantidad)} value={asignacionEquipo.cantidad} onChange={(event) => { setAsignacionEquipo({ ...asignacionEquipo, cantidad: event.target.value }); setErroresAsignacion({ ...erroresAsignacion, cantidad: "" }); }} /></label>
             <button>Registrar en el Aula</button>
           </form>
         </section>
@@ -1826,6 +1971,7 @@ function App() {
         <nav>
           {allowed.map(([id, name, icon]) => (
             <button
+              type="button"
               key={id}
               className={page === id ? "active" : ""}
               onClick={() => {
@@ -1858,7 +2004,7 @@ function App() {
             <small>{title(user.rol)}</small>
           </div>
 
-          <button onClick={logout} title="Cerrar sesión">
+          <button type="button" onClick={logout} title="Cerrar sesión">
             ↪
           </button>
         </div>
@@ -1867,6 +2013,7 @@ function App() {
       {/* CABECERA: identifica la sede, el rol y ofrece una salida inmediata. */}
       <header>
         <button
+          type="button"
           className="menu"
           onClick={() => document.body.classList.toggle("menu-open")}
         >
@@ -1877,7 +2024,7 @@ function App() {
 
         <div>
           <span className="role">{title(user.rol)}</span>
-          <button onClick={logout}>Salir</button>
+          <button type="button" onClick={logout}>Salir</button>
         </div>
       </header>
 

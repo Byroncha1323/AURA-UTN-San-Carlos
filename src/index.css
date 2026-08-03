@@ -1130,9 +1130,24 @@ tbody tr:hover {
 }
 
 .field-error {
-  margin: 8px 0 0;
+  display: block;
+  margin: 5px 0 3px;
+  padding: 6px 8px;
   color: #a5332a;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  background: #fff2f0;
+  border-left: 3px solid #c64b40;
+  border-radius: 4px;
+}
+
+/* El borde conecta visualmente el aviso superior con el campo que debe corregirse. */
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: #c64b40;
+  outline: 2px solid rgb(198 75 64 / 16%);
 }
 
 .room-list {
