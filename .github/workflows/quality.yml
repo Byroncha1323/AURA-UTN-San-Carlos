@@ -1,0 +1,27 @@
+name: Calidad de AURA
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar el frontend
+        run: npm ci
+
+      - name: Instalar la API
+        run: npm --prefix server ci
+
+      - name: Ejecutar calidad, compilación y pruebas
+        run: npm run check
