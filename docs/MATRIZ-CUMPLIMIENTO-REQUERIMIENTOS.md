@@ -52,7 +52,7 @@ Fecha de verificación: 2 de agosto de 2026. Fuentes: avance ITI-524, guía form
 
 ## Verificación Ejecutada
 
-- `npm run audit:comments`: 38 archivos, 5866 líneas y 510 bloques explicativos.
+- `npm run audit:comments`: 38 archivos, 6,101 líneas y 729 bloques explicativos.
 - `npm run lint`: aprobado sin errores.
 - `npm run build`: aprobado; 73 módulos transformados.
 - `npm test`: 52 de 52 pruebas aprobadas.
