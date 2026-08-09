@@ -1,5 +1,5 @@
-@import "tailwindcss";
-
+/* Montserrat aporta una lectura institucional, geométrica y consistente en toda AURA. */
+@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap");
 /* =========================================================
    CONFIGURACIÓN GENERAL
    ========================================================= */
@@ -158,6 +158,7 @@ select:focus {
   width: min(525px, 100%);
   margin: auto;
   padding: 34px;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -234,6 +235,9 @@ select:focus {
   color: #1d304b;
   background: linear-gradient(180deg, #dce8f5, #edf3fa);
   border-right: 1px solid #cad8e8;
+  /* En pantallas bajas el menú se desplaza para que ninguna opción quede cortada. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .brand {
@@ -1127,9 +1131,55 @@ tbody tr:hover {
 }
 
 .field-error {
-  margin: 8px 0 0;
+  display: block;
+  margin: 5px 0 3px;
+  padding: 6px 8px;
   color: #a5332a;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  background: #fff2f0;
+  border-left: 3px solid #c64b40;
+  border-radius: 4px;
+}
+
+/* Logo institucional: versiones distintas para acceso, escritorio y móvil. */
+.utn-logo {
+  display: block;
+  object-fit: contain;
+}
+
+.utn-logo-card {
+  width: 126px;
+  height: auto;
+  max-height: 64px;
+  margin: 0;
+  position: absolute;
+  top: 23px;
+  right: 27px;
+}
+
+.utn-logo-sidebar {
+  width: 138px;
+  height: auto;
+  margin: 0 auto 18px;
+  padding: 8px;
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 14%);
+}
+
+.utn-logo-login,
+.utn-logo-header {
+  display: none;
+}
+
+/* El borde conecta visualmente el aviso superior con el campo que debe corregirse. */
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: #c64b40;
+  outline: 2px solid rgb(198 75 64 / 16%);
 }
 
 .room-list {
@@ -1399,6 +1449,100 @@ tbody tr:hover {
   }
 }
 
+/* CATÁLOGOS: dos paneles equilibrados para períodos y equipamiento. */
+.configuration-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+/* FORMULARIO DE CATÁLOGO: campos apilados para reducir errores de lectura. */
+.catalog-form {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.catalog-form label,
+.compact-label {
+  display: grid;
+  gap: 6px;
+  color: #34465e;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.catalog-list {
+  display: grid;
+  gap: 9px;
+}
+
+.catalog-list article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px;
+  border: 1px solid #dce5f0;
+  border-radius: 12px;
+}
+
+.catalog-list article.unread {
+  border-left: 4px solid #0067b1;
+  background: #f1f7ff;
+}
+
+/* Acciones de notificaciones: comparten el lenguaje visual de los demás CRUD. */
+.page-heading > button:not(.mini) {
+  padding: 11px 16px;
+  color: #ffffff;
+  font-weight: 700;
+  background: linear-gradient(110deg, var(--aura-navy), var(--aura-blue));
+  border: 0;
+  border-radius: 11px;
+  box-shadow: 0 6px 16px rgb(8 45 99 / 16%);
+}
+
+.page-heading > button:not(.mini):hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.catalog-list article > button {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--aura-blue);
+  font-size: 11px;
+  font-weight: 700;
+  background: #ffffff;
+  border: 1px solid #bfd3e8;
+  border-radius: 8px;
+}
+
+.catalog-list article > button:hover:not(:disabled) {
+  background: #edf5fd;
+  border-color: var(--aura-cyan);
+}
+
+.catalog-list article div,
+.catalog-list article small {
+  display: block;
+}
+
+.filter-number {
+  width: 155px;
+}
+
+.filter-equipment {
+  width: 190px;
+}
+
+.alert.success {
+  border-color: #8bc5a8;
+  background: #edf9f2;
+  color: #175d3b;
+}
+
 /* =========================================================
    TABLETAS
    ========================================================= */
@@ -1462,6 +1606,10 @@ tbody tr:hover {
 
   .booking-summary {
     grid-column: auto;
+  }
+
+  .configuration-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1545,6 +1693,8 @@ tbody tr:hover {
 
   .aulas-toolbar .search,
   .filter-select,
+  .filter-number,
+  .filter-equipment,
   .aulas-toolbar button {
     width: 100%;
     min-width: 100%;
@@ -1625,5 +1775,240 @@ tbody tr:hover {
     font-weight: 800;
     text-transform: uppercase;
     vertical-align: top;
+  }
+}
+
+/* =========================================================
+   IDENTIDAD VISUAL AURA — EDICIÓN 2026
+   Esta capa redefine la apariencia sin tocar la lógica de React:
+   tipografía, contraste, espaciado y superficies siguen un sistema
+   propio para que AURA no parezca una plantilla genérica.
+   ========================================================= */
+
+:root {
+  --aura-ink: #102746;
+  --aura-navy: #082d63;
+  --aura-blue: #0b65b2;
+  --aura-cyan: #1fa9b5;
+  --aura-gold: #e6a62c;
+  --aura-paper: #f4f7fb;
+  --aura-line: #d6e0ed;
+  --aura-font: "Montserrat", "Trebuchet MS", "Segoe UI", sans-serif;
+  --aura-display: "Montserrat", "Trebuchet MS", "Segoe UI", sans-serif;
+  font-family: var(--aura-font);
+  color: var(--aura-ink);
+  background: var(--aura-paper);
+}
+
+body,
+button,
+input,
+select,
+textarea {
+  font-family: var(--aura-font);
+}
+
+body {
+  background:
+    radial-gradient(circle at 84% 5%, rgb(31 169 181 / 10%), transparent 28rem),
+    var(--aura-paper);
+}
+
+.app-shell {
+  background: var(--aura-paper);
+}
+
+.app-shell > aside {
+  color: #eaf4ff;
+  background:
+    linear-gradient(165deg, rgb(8 45 99 / 98%), rgb(9 64 119 / 98%) 58%, rgb(6 39 86 / 98%));
+  border-right: 0;
+  box-shadow: 12px 0 32px rgb(8 45 99 / 12%);
+}
+
+.brand,
+.brand span,
+.app-shell > aside nav button,
+.aside-user strong {
+  color: #f8fbff;
+}
+
+.brand {
+  font-family: var(--aura-display);
+  font-size: 24px;
+  letter-spacing: 1px;
+}
+
+.brand span,
+.mobile-brand {
+  background: linear-gradient(145deg, var(--aura-cyan), var(--aura-blue));
+  border: 2px solid rgb(255 255 255 / 22%);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 16%);
+}
+
+.nav-kicker,
+.aside-caption,
+.aside-user small {
+  color: #a9c2df;
+}
+
+.app-shell > aside nav button {
+  border-radius: 14px;
+}
+
+.app-shell > aside nav button:hover {
+  color: #ffffff;
+  background: rgb(255 255 255 / 11%);
+  transform: translateX(4px);
+}
+
+.app-shell > aside nav button.active {
+  color: var(--aura-ink);
+  background: #ffffff;
+  border-color: var(--aura-gold);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 15%);
+}
+
+.aside-user {
+  border-top-color: rgb(169 194 223 / 35%);
+}
+
+.aside-user button {
+  color: #cce8ff;
+}
+
+.avatar {
+  background: linear-gradient(145deg, var(--aura-cyan), var(--aura-blue));
+}
+
+.content {
+  padding-top: 46px;
+}
+
+.page-heading h1,
+.login-card::before,
+.login-card h2,
+.welcome h2,
+.calendar-nav h2 {
+  color: var(--aura-ink);
+  font-family: var(--aura-display);
+  font-weight: 700;
+  letter-spacing: -0.7px;
+}
+
+.page-heading h1 {
+  font-size: clamp(2.25rem, 4vw, 3.2rem);
+}
+
+.eyebrow {
+  color: var(--aura-blue);
+  letter-spacing: 2.6px;
+}
+
+.panel,
+.stat-card,
+.aula-kpi,
+.login-card {
+  border-color: var(--aura-line);
+  border-radius: 16px;
+  box-shadow: 0 14px 36px rgb(24 65 112 / 7%);
+}
+
+.panel {
+  background: rgb(255 255 255 / 92%);
+}
+
+.stat-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--aura-blue), var(--aura-cyan));
+}
+
+.stat-card strong,
+.aula-kpi strong {
+  color: var(--aura-navy);
+  font-family: var(--aura-display);
+  font-weight: 700;
+}
+
+.primary {
+  background: linear-gradient(110deg, var(--aura-navy), var(--aura-blue));
+  border-radius: 12px;
+}
+
+.primary:hover {
+  background: linear-gradient(110deg, #0a3e84, #1384c1);
+}
+
+.welcome {
+  background: linear-gradient(120deg, #ffffff, #e9f5fb);
+  border-left: 5px solid var(--aura-cyan);
+}
+
+input,
+select,
+textarea {
+  border-color: var(--aura-line);
+  border-radius: 11px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--aura-cyan);
+  box-shadow: 0 0 0 3px rgb(31 169 181 / 15%);
+}
+
+.reservation-tabs {
+  background: #e4edf7;
+  border-color: #c9d9ea;
+  border-radius: 14px;
+}
+
+.reservation-tabs button.active {
+  background: linear-gradient(110deg, var(--aura-navy), var(--aura-blue));
+}
+
+.calendar-grid > button.selected,
+.booking-step > span {
+  background: linear-gradient(145deg, var(--aura-blue), var(--aura-cyan));
+}
+
+.calendar-grid > button.today {
+  box-shadow: inset 0 0 0 2px var(--aura-gold);
+}
+
+.room-list > button.active {
+  box-shadow: inset 4px 0 var(--aura-cyan);
+}
+
+.field-error {
+  color: #a63d32;
+  background: #fff4f0;
+  border-left-color: #d56b4e;
+}
+
+/* En móviles se conserva la misma identidad sin reducir legibilidad. */
+@media (max-width: 600px) {
+  .content {
+    padding-top: 28px;
+  }
+
+  .page-heading h1 {
+    font-size: 2.35rem;
+  }
+
+  /* En teléfonos el logo conserva su posición, pero deja más espacio al título. */
+  .utn-logo-card {
+    width: 104px;
+    top: 21px;
+    right: 20px;
   }
 }

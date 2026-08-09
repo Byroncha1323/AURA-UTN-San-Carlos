@@ -20,8 +20,10 @@ test('mantiene calendario e inventario unidos en Reservas y Aulas', () => {
 test('incluye una salida PDF limpia para cada lista administrativa', () => {
   assert.match(app, /Guardar lista en PDF/);
   assert.match(app, /className="print-only print-list-title"/);
-  assert.match(estilos, /@media print/);
-  assert.match(estilos, /\.print-hidden/);
+  assert.match(app, /const imprimirLista = \(\) => window\.print\(\)/);
+  assert.match(estilos, /@media print[\s\S]*\.print-only\s*\{[^}]*display:\s*block !important/s);
+  assert.match(estilos, /@media print[\s\S]*\.print-hidden\s*\{[^}]*display:\s*none !important/s);
+  assert.match(app, /<th className="print-hidden">Acciones<\/th>/);
 });
 
 test('mantiene aislado el menú lateral para que no vuelva a tapar el calendario', () => {
@@ -50,4 +52,41 @@ test('muestra selectores guiados y las tres jornadas oficiales', () => {
   assert.match(calendario, /obtenerHorasFin\(horaInicio\)/);
   assert.match(calendario, /Jornadas:/);
   assert.match(app, /08:00–11:30 · 13:00–17:00 · 18:00–21:30/);
+});
+
+test('expone en la interfaz los requisitos que antes estaban solo en la API', () => {
+  assert.match(app, /Recuperar contraseña/);
+  assert.match(app, /Configuración Institucional/);
+  assert.match(app, /Catálogo de Equipamiento/);
+  assert.match(app, /Ocupación por período/);
+  assert.match(app, /Historial de préstamos/);
+  assert.match(app, /Notificaciones/);
+  assert.match(app, /Capacidad mínima/);
+  assert.match(app, /Filtrar por equipamiento/);
+});
+
+test('coloca mensajes específicos encima del campo que debe corregirse', () => {
+  assert.match(app, /erroresCampos\[key\]/);
+  assert.match(app, /no debe incluir <, >, \{, \} ni caracteres de control/);
+  assert.match(app, /es obligatorio\. Complete este dato antes de guardar/);
+  assert.match(calendario, /erroresCampos\.motivo.*field-error/s);
+});
+
+test('conecta cada aviso con controles accesibles y evita el envío nativo confuso', () => {
+  assert.match(app, /aria-invalid=\{Boolean\(erroresCampos\[key\]\)\}/);
+  assert.match(app, /aria-describedby=\{erroresCampos\[key\]/);
+  assert.match(app, /onSubmit=\{save\} noValidate/);
+  assert.match(calendario, /onSubmit=\{reservar\} noValidate/);
+  assert.match(estilos, /\[aria-invalid="true"\]/);
+});
+
+test('mantiene la explicación humana sin depender de ventanas bloqueantes', () => {
+  assert.match(calendario, /Revise los mensajes indicados encima de cada dato/);
+  assert.match(calendario, /Seleccione una de las aulas libres/);
+  assert.doesNotMatch(calendario, /window\.alert/);
+});
+
+test('los botones del menú nunca envían por accidente un formulario abierto', () => {
+  assert.match(app, /<button\s+type="button"\s+key=\{id\}/s);
+  assert.match(app, /<button type="button" onClick=\{logout\}>Salir<\/button>/);
 });

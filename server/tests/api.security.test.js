@@ -231,3 +231,59 @@ test('rechaza cuerpos mayores al límite institucional', async () => {
   });
   assert.equal(response.status, 413);
 });
+
+// TRAZABILIDAD RF-009/RF-020: los períodos se administran con fechas coherentes.
+test('crea y valida períodos académicos sin traslapes', async () => {
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+  const creado = await fetch(`${base}/api/configuracion/periodos`, {
+    method: 'POST', headers,
+    body: JSON.stringify({ nombre: 'I Cuatrimestre 2027', fecha_inicio: '2027-01-11', fecha_fin: '2027-04-25', estado: 'planificado' })
+  });
+  assert.equal(creado.status, 201);
+  const traslapado = await fetch(`${base}/api/configuracion/periodos`, {
+    method: 'POST', headers,
+    body: JSON.stringify({ nombre: 'Traslapado', fecha_inicio: '2027-02-01', fecha_fin: '2027-03-01', estado: 'planificado' })
+  });
+  assert.equal(traslapado.status, 409);
+});
+
+// TRAZABILIDAD RF-001/RF-021: el catálogo y la relación con el aula son editables.
+test('registra equipamiento y lo asigna a un aula', async () => {
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+  const creado = await fetch(`${base}/api/configuracion/equipamiento`, {
+    method: 'POST', headers, body: JSON.stringify({ nombre: 'Pizarra inteligente', descripcion: 'Pantalla interactiva' })
+  });
+  assert.equal(creado.status, 201);
+  const catalogo = await fetch(`${base}/api/aulas/equipamiento`, { headers });
+  const equipos = await catalogo.json();
+  const recurso = equipos.find((item) => item.nombre === 'Pizarra inteligente');
+  const asignado = await fetch(`${base}/api/aulas/1/equipamiento`, {
+    method: 'PATCH', headers,
+    body: JSON.stringify({ equipamiento: [{ id_equipamiento: recurso.id_equipamiento, cantidad: 1 }] })
+  });
+  assert.equal(asignado.status, 200);
+});
+
+// TRAZABILIDAD RF-016/RF-014: los flujos visibles responden sin revelar cuentas.
+test('ofrece recuperación neutra y centro de notificaciones', async () => {
+  const recuperacion = await fetch(`${base}/api/auth/recuperar-contrasena`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ correo: 'persona@utn.ac.cr' })
+  });
+  assert.equal(recuperacion.status, 200);
+  assert.doesNotMatch((await recuperacion.json()).mensaje, /no existe/i);
+  const avisos = await fetch(`${base}/api/reportes/notificaciones`, { headers: { Authorization: `Bearer ${token}` } });
+  assert.equal(avisos.status, 200);
+  assert.ok(Array.isArray(await avisos.json()));
+});
+
+// TRAZABILIDAD RF-011/RF-022: historial y ocupación aceptan filtros de consulta.
+test('genera historial filtrado y ocupación por período', async () => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const historial = await fetch(`${base}/api/reportes/historial-prestamos?estado=rechazado`, { headers });
+  assert.equal(historial.status, 200);
+  assert.equal((await historial.json()).every((item) => item.estado === 'rechazado'), true);
+  const ocupacion = await fetch(`${base}/api/reportes/disponibilidad-semanal?id_periodo=1`, { headers });
+  assert.equal(ocupacion.status, 200);
+  assert.equal((await ocupacion.json()).length, 37);
+});

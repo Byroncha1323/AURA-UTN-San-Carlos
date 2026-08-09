@@ -40,6 +40,7 @@ export default function ReservationCalendar({ onCreated }) {
   const [limiteAulas, setLimiteAulas] = useState(12);
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
+  const [erroresCampos, setErroresCampos] = useState({});
   const envioEnCurso = useRef(false);
 
   // Descarga en paralelo inventario, ocupaciones y reglas institucionales.
@@ -137,7 +138,23 @@ export default function ReservationCalendar({ onCreated }) {
   const cambiarHoraInicio = (nuevaHora) => {
     const finalesPermitidos = obtenerHorasFin(nuevaHora);
     setHoraInicio(nuevaHora);
+    setErroresCampos((actual) => ({ ...actual, horario: "" }));
     if (!finalesPermitidos.includes(horaFin)) setHoraFin(sugerirHoraFin(nuevaHora));
+  };
+
+  // Reúne mensajes específicos para que cada paso explique exactamente qué falta.
+  const validarReservaVisible = () => {
+    const errores = {};
+    if (!fecha || fechaSeleccionada?.bloqueada) errores.fecha = "Elija en el calendario una fecha disponible; no se permiten cierres, domingos ni días pasados.";
+    if (!horarioValido) errores.horario = "Seleccione inicio y final dentro de una sola jornada: 08:00–11:30, 13:00–17:00 o 18:00–21:30.";
+    if (!aulaId) errores.aula = "Seleccione una de las aulas libres que aparecen en la lista.";
+    const motivoLimpio = motivo.trim();
+    if (motivoLimpio.length < 10 || motivoLimpio.length > 500) errores.motivo = "Escriba entre 10 y 500 caracteres e indique la actividad, curso o propósito.";
+    else if ([...motivoLimpio].some((character) => {
+      const code = character.charCodeAt(0);
+      return ((code < 32 && ![9, 10, 13].includes(code)) || code === 127 || "<>{}".includes(character));
+    })) errores.motivo = "No use <, >, {, } ni caracteres de control; puede usar letras, números y puntuación normal.";
+    return errores;
   };
 
   // Última barrera del navegador antes de enviar la solicitud al servidor.
@@ -146,11 +163,12 @@ export default function ReservationCalendar({ onCreated }) {
     if (envioEnCurso.current) return;
     setError("");
     setMensaje("");
-
-    if (!fecha || fechaSeleccionada?.bloqueada) return setError("Seleccione una fecha institucional disponible.");
-    if (!horarioValido) return setError("El horario debe quedar dentro de 08:00–11:30, 13:00–17:00 o 18:00–21:30.");
-    if (!aulaId) return setError("Seleccione uno de los espacios disponibles.");
-    if (motivo.trim().length < 10 || motivo.trim().length > 500) return setError("Explique el motivo usando entre 10 y 500 caracteres.");
+    const errores = validarReservaVisible();
+    setErroresCampos(errores);
+    if (Object.keys(errores).length) {
+      setError("Revise los mensajes indicados encima de cada dato antes de enviar.");
+      return;
+    }
 
     envioEnCurso.current = true;
     setEnviando(true);
@@ -165,6 +183,7 @@ export default function ReservationCalendar({ onCreated }) {
       setMensaje("Solicitud enviada. Coordinación revisará la reserva.");
       setAulaId("");
       setMotivo("");
+      setErroresCampos({});
       await cargar();
       onCreated?.();
     } catch (err) {
@@ -191,7 +210,7 @@ export default function ReservationCalendar({ onCreated }) {
       </div>
 
       {/* FORMULARIO COMPLETO: los cuatro pasos se envían como una sola solicitud. */}
-      <form className="booking-layout" onSubmit={reservar}>
+      <form className="booking-layout" onSubmit={reservar} noValidate>
         {/* PASO 1: calendario mensual. Los botones bloqueados no reciben clics. */}
         <section className="panel booking-calendar">
           <div className="booking-step"><span>1</span><div><strong>Seleccione la fecha</strong><small>Cierres y feriados ya están bloqueados.</small></div></div>
@@ -214,7 +233,7 @@ export default function ReservationCalendar({ onCreated }) {
                   disabled={estado.bloqueada}
                   title={estado.motivo}
                   aria-label={`${describirFecha(iso)}. ${estado.motivo}`}
-                  onClick={() => { setFecha(iso); setMensaje(""); setError(""); }}
+                  onClick={() => { setFecha(iso); setMensaje(""); setError(""); setErroresCampos((actual) => ({ ...actual, fecha: "", aula: "" })); }}
                 >
                   <span>{date.getDate()}</span>
                   {estado.bloqueada && iso >= hoyISO && <small>cerrado</small>}
@@ -235,18 +254,21 @@ export default function ReservationCalendar({ onCreated }) {
             <small>{fechaSeleccionada?.motivo || "Seleccione una fecha en el calendario"}</small>
             {periodoActual && <em>{periodoActual.nombre}</em>}
           </div>
+          {erroresCampos.fecha && <p className="field-error" role="alert">{erroresCampos.fecha}</p>}
           <div className="booking-fields">
-            <label>Hora de inicio<select value={horaInicio} onChange={(event) => cambiarHoraInicio(event.target.value)} required>{HORAS_INICIO.map((hora) => <option value={hora} key={hora}>{describirHoraInicio(hora)}</option>)}</select></label>
-            <label>Hora de finalización<select value={horaFin} onChange={(event) => setHoraFin(event.target.value)} required>{obtenerHorasFin(horaInicio).map((hora) => <option value={hora} key={hora}>{hora}</option>)}</select></label>
+            {erroresCampos.horario && <p className="field-error booking-wide" role="alert">{erroresCampos.horario}</p>}
+            <label>Hora de inicio<select name="hora_inicio" value={horaInicio} onChange={(event) => cambiarHoraInicio(event.target.value)} aria-invalid={Boolean(erroresCampos.horario)} required>{HORAS_INICIO.map((hora) => <option value={hora} key={hora}>{describirHoraInicio(hora)}</option>)}</select></label>
+            <label>Hora de finalización<select name="hora_fin" value={horaFin} onChange={(event) => { setHoraFin(event.target.value); setErroresCampos((actual) => ({ ...actual, horario: "" })); }} aria-invalid={Boolean(erroresCampos.horario)} required>{obtenerHorasFin(horaInicio).map((hora) => <option value={hora} key={hora}>{hora}</option>)}</select></label>
             <p className="schedule-help booking-wide">Jornadas: {JORNADAS.map((jornada) => `${jornada.inicio}–${jornada.fin}`).join(" · ")}</p>
             <label className="booking-wide">Sede<select value={sede} onChange={(event) => setSede(event.target.value)}><option value="todas">Todas las sedes</option>{sedes.map((item) => <option key={item}>{item}</option>)}</select></label>
           </div>
-          {!horarioValido && <p className="field-error">Seleccione un horario completo dentro de una sola jornada.</p>}
+          {!horarioValido && !erroresCampos.horario && <p className="field-error">Seleccione un horario completo dentro de una sola jornada.</p>}
 
           <div className="booking-step compact"><span>3</span><div><strong>Elija un espacio</strong><small>{fecha && horarioValido ? `${aulasDisponibles.length} opciones disponibles` : "Complete fecha y horario"}</small></div></div>
+          {erroresCampos.aula && <p className="field-error" role="alert">{erroresCampos.aula}</p>}
           <div className="room-list">
             {cargando ? <p className="booking-placeholder">Consultando disponibilidad…</p> : aulasDisponibles.length ? aulasVisibles.map((aula) => (
-              <button type="button" key={aula.id_aula} className={Number(aulaId) === Number(aula.id_aula) ? "active" : ""} onClick={() => setAulaId(String(aula.id_aula))}>
+              <button type="button" key={aula.id_aula} className={Number(aulaId) === Number(aula.id_aula) ? "active" : ""} onClick={() => { setAulaId(String(aula.id_aula)); setErroresCampos((actual) => ({ ...actual, aula: "" })); }}>
                 <span><strong>{aula.nombre}</strong><small>{aula.edificio} · Piso {aula.piso || "—"}</small></span>
                 <span className="room-meta">{aula.capacidad ? `${aula.capacidad} personas` : aula.tipo}</span>
               </button>
@@ -268,7 +290,10 @@ export default function ReservationCalendar({ onCreated }) {
             <div><dt>Horario</dt><dd>{horaInicio} – {horaFin}</dd></div>
             <div><dt>Espacio</dt><dd>{aulaSeleccionada ? `${aulaSeleccionada.nombre} · ${aulaSeleccionada.edificio}` : "Sin seleccionar"}</dd></div>
           </dl>
-          <label>Motivo de la reserva<textarea value={motivo} onChange={(event) => setMotivo(event.target.value)} maxLength="500" placeholder="Ejemplo: reunión académica del curso ITI-524" required /></label>
+          <label>Motivo de la reserva
+            {erroresCampos.motivo && <span className="field-error" role="alert">{erroresCampos.motivo}</span>}
+            <textarea name="motivo" value={motivo} onChange={(event) => { setMotivo(event.target.value); setErroresCampos((actual) => ({ ...actual, motivo: "" })); }} onBlur={() => setErroresCampos(validarReservaVisible())} aria-invalid={Boolean(erroresCampos.motivo)} maxLength="500" placeholder="Ejemplo: reunión académica del curso ITI-524" required />
+          </label>
           <small className="character-count">{motivo.length}/500 caracteres</small>
           <button className="primary booking-submit" disabled={enviando || cargando}>{enviando ? "Enviando…" : "Solicitar reserva"}</button>
           <p className="booking-note">La solicitud quedará pendiente hasta que Coordinación la apruebe.</p>

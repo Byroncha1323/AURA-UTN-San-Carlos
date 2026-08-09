@@ -47,7 +47,8 @@ const tipoEspacio = (nombre) => {
 // Transforma cada fila corta del inventario en el objeto que espera el frontend.
 const aulas = inventario.map(([edificio, piso, nombre], index) => ({
   id_aula: index + 1, nombre, edificio, piso, capacidad: null,
-  tipo: tipoEspacio(nombre), estado: 'disponible'
+  tipo: tipoEspacio(nombre), estado: 'disponible',
+  equipamiento: nombre.toLowerCase().includes('lab') ? 'Computadora (x20), Proyector (x1)' : 'Proyector (x1)'
 }));
 // Registros iniciales que permiten observar conflictos y reportes durante la exposición.
 const asignaciones = [
@@ -57,22 +58,90 @@ const prestamos = [
   { id_prestamo: 1, id_aula: 25, id_solicitante: 3, aula: 'Auditorio', solicitante: 'María Jiménez', fecha_uso: '2026-08-03', hora_inicio: '14:00', hora_fin: '16:00', motivo: 'Actividad académica extraordinaria', estado: 'pendiente' }
 ];
 const periodos = [{ id_periodo: 1, nombre: 'III Cuatrimestre 2026', fecha_inicio: '2026-09-01', fecha_fin: '2026-12-20', estado: 'planificado' }];
+const equipamiento = [
+  { id_equipamiento: 1, nombre: 'Proyector', descripcion: 'Proyector multimedia institucional' },
+  { id_equipamiento: 2, nombre: 'Computadora', descripcion: 'Equipo de cómputo para estudiantes' },
+  { id_equipamiento: 3, nombre: 'Aire acondicionado', descripcion: 'Sistema de climatización' }
+];
+const notificaciones = [
+  { id_notificacion: 1, tipo: 'prestamo', mensaje: 'La solicitud del Auditorio está pendiente de revisión.', leida: false, fecha_creacion: '2026-08-02T09:00:00' }
+];
 
 // Acceso exclusivo del modo demo; la instalación institucional consulta SQL Server.
 router.post('/auth/login', limitarLogin, (req, res) => {
-  if (req.body.correo !== 'admin@utn.ac.cr' || req.body.contrasena !== 'AdminUTN#2026') {
+  const cuentasDemo = {
+    'admin@utn.ac.cr': { contrasena: 'AdminUTN#2026', usuario: { id: 1, nombre: 'Ana', apellido: 'Rodríguez', rol: 'administrador' } },
+    'cmora@utn.ac.cr': { contrasena: 'CoordUTN#2026', usuario: { id: 2, nombre: 'Carlos', apellido: 'Mora', rol: 'coordinador' } },
+    'mjimenez@utn.ac.cr': { contrasena: 'DocenteUTN#2026', usuario: { id: 3, nombre: 'María', apellido: 'Jiménez', rol: 'docente' } }
+  };
+  const cuenta = cuentasDemo[req.body.correo];
+  if (!cuenta || req.body.contrasena !== cuenta.contrasena) {
     return res.status(401).json({ mensaje: 'Credenciales inválidas para la demostración' });
   }
-  const usuario = { id: 1, nombre: 'Ana', apellido: 'Rodríguez', correo: req.body.correo, rol: 'administrador' };
+  const usuario = { ...cuenta.usuario, correo: req.body.correo };
   const secret = process.env.JWT_SECRET || 'demo-only-secret-change-in-production';
   const token = jwt.sign(usuario, secret, { algorithm: 'HS256', expiresIn: '8h' });
   registrarLoginExitoso(req);
   res.json({ token, usuario });
 });
 
+// La recuperación demo devuelve siempre una respuesta neutra, igual que producción.
+router.post('/auth/recuperar-contrasena', limitarLogin, (req, res) => {
+  if (!correoInstitucional(req.body.correo)) {
+    return res.status(422).json({ mensaje: 'Ingrese un correo institucional @utn.ac.cr.' });
+  }
+  res.json({ mensaje: 'Si el correo existe, recibirá instrucciones de recuperación.' });
+});
+
 // Todas las rutas declaradas debajo de esta línea requieren un JWT válido.
 router.use(verificarToken);
 router.get('/asignaciones/periodos', (_req, res) => res.json(periodos));
+router.get('/aulas/equipamiento', (_req, res) => res.json(equipamiento));
+
+// Los catálogos demo conservan las mismas validaciones y permisos que SQL Server.
+router.post('/configuracion/periodos', verificarRol('administrador'), (req, res) => {
+  const { nombre, fecha_inicio, fecha_fin, estado = 'planificado' } = req.body;
+  if (!nombre || !/^\d{4}-\d{2}-\d{2}$/.test(fecha_inicio || '') || !/^\d{4}-\d{2}-\d{2}$/.test(fecha_fin || '') || fecha_inicio > fecha_fin || !['planificado', 'activo', 'cerrado'].includes(estado)) {
+    return res.status(422).json({ mensaje: 'Complete correctamente el período académico.' });
+  }
+  const traslape = periodos.some((item) => item.fecha_inicio <= fecha_fin && item.fecha_fin >= fecha_inicio);
+  if (traslape) return res.status(409).json({ mensaje: 'El período se traslapa con otro existente.' });
+  periodos.push({ id_periodo: Math.max(0, ...periodos.map((item) => item.id_periodo)) + 1, nombre, fecha_inicio, fecha_fin, estado });
+  res.status(201).json({ mensaje: 'Período académico creado.' });
+});
+router.put('/configuracion/periodos/:id', verificarRol('administrador'), (req, res) => {
+  const item = periodos.find((row) => row.id_periodo === Number(req.params.id));
+  if (!item) return res.status(404).json({ mensaje: 'Período no encontrado.' });
+  const { nombre, fecha_inicio, fecha_fin, estado } = req.body;
+  if (!nombre || fecha_inicio > fecha_fin || !['planificado', 'activo', 'cerrado'].includes(estado)) {
+    return res.status(422).json({ mensaje: 'Los datos del período no son válidos.' });
+  }
+  const traslape = periodos.some((row) => row !== item && row.fecha_inicio <= fecha_fin && row.fecha_fin >= fecha_inicio);
+  if (traslape) return res.status(409).json({ mensaje: 'El período se traslapa con otro existente.' });
+  Object.assign(item, { nombre, fecha_inicio, fecha_fin, estado });
+  res.json({ mensaje: 'Período académico actualizado.' });
+});
+router.post('/configuracion/equipamiento', verificarRol('administrador'), (req, res) => {
+  const nombre = String(req.body.nombre || '').trim();
+  const descripcion = String(req.body.descripcion || '').trim();
+  if (nombre.length < 2 || nombre.length > 100 || descripcion.length > 300) return res.status(422).json({ mensaje: 'Datos de equipamiento no válidos.' });
+  if (equipamiento.some((item) => item.nombre.toLowerCase() === nombre.toLowerCase())) return res.status(409).json({ mensaje: 'Ese equipamiento ya existe.' });
+  equipamiento.push({ id_equipamiento: Math.max(0, ...equipamiento.map((item) => item.id_equipamiento)) + 1, nombre, descripcion });
+  res.status(201).json({ mensaje: 'Equipamiento creado.' });
+});
+router.patch('/aulas/:id/equipamiento', verificarRol('administrador'), (req, res) => {
+  const aula = aulas.find((row) => row.id_aula === Number(req.params.id));
+  if (!aula) return res.status(404).json({ mensaje: 'Aula no encontrada.' });
+  if (!Array.isArray(req.body.equipamiento) || req.body.equipamiento.length > 100) return res.status(422).json({ mensaje: 'La lista de equipamiento no es válida.' });
+  const detalle = req.body.equipamiento.map((relacion) => {
+    const recurso = equipamiento.find((item) => item.id_equipamiento === Number(relacion.id_equipamiento));
+    const cantidad = Number(relacion.cantidad);
+    return recurso && Number.isInteger(cantidad) && cantidad > 0 && cantidad <= 1000 ? `${recurso.nombre} (x${cantidad})` : null;
+  });
+  if (detalle.some((item) => !item)) return res.status(422).json({ mensaje: 'El equipamiento contiene valores no válidos.' });
+  aula.equipamiento = detalle.join(', ');
+  res.json({ mensaje: 'Equipamiento del aula actualizado.' });
+});
 
 /**
  * Generador CRUD en memoria:
@@ -215,6 +284,47 @@ router.get('/reportes/asignaciones-por-docente', verificarRol('administrador', '
 });
 router.get('/reportes/prestamos-por-estado', verificarRol('administrador', 'coordinador'), (_req, res) => {
   res.json([{ estado: 'pendiente', total: prestamos.filter((p) => p.estado === 'pendiente').length, solicitantes_distintos: 1, aulas_distintas: 1 }]);
+});
+
+// Historial filtrable: la demo aplica los mismos criterios visibles del reporte institucional.
+router.get('/reportes/historial-prestamos', (req, res) => {
+  const { id_aula, id_usuario, fecha_inicio, fecha_fin, estado } = req.query;
+  const usuarioFiltro = req.usuario.rol === 'docente' ? req.usuario.id : Number(id_usuario || 0);
+  res.json(prestamos.filter((item) =>
+    (!id_aula || item.id_aula === Number(id_aula))
+    && (!usuarioFiltro || item.id_solicitante === usuarioFiltro)
+    && (!fecha_inicio || item.fecha_uso >= fecha_inicio)
+    && (!fecha_fin || item.fecha_uso <= fecha_fin)
+    && (!estado || item.estado === estado)));
+});
+
+// Vista de ocupación por período para el calendario y la toma de decisiones.
+router.get('/reportes/disponibilidad-semanal', (req, res) => {
+  if (!req.query.id_periodo) return res.status(400).json({ mensaje: 'Seleccione un período.' });
+  res.json(aulas.map((aula) => {
+    const bloques = asignaciones.filter((item) => item.id_aula === aula.id_aula && item.id_periodo === Number(req.query.id_periodo) && item.estado === 'activa');
+    return {
+      aula: `${aula.edificio} · ${aula.nombre}`,
+      tipo: aula.tipo,
+      capacidad: aula.capacidad,
+      dia_semana: bloques[0]?.dia_semana || 'Sin ocupación',
+      bloques_ocupados: bloques.length,
+      horarios_ocupados: bloques.map((item) => `${item.hora_inicio}-${item.hora_fin}`).join(', ') || '—'
+    };
+  }));
+});
+
+// Centro personal de avisos: consultar y marcar no modifica registros ajenos.
+router.get('/reportes/notificaciones', (_req, res) => res.json(notificaciones));
+router.patch('/reportes/notificaciones/leer-todas', (_req, res) => {
+  notificaciones.forEach((item) => { item.leida = true; });
+  res.json({ mensaje: 'Todas las notificaciones fueron marcadas como leídas.' });
+});
+router.patch('/reportes/notificaciones/:id/leer', (req, res) => {
+  const item = notificaciones.find((row) => row.id_notificacion === Number(req.params.id));
+  if (!item) return res.status(404).json({ mensaje: 'Notificación no encontrada.' });
+  item.leida = true;
+  res.json({ mensaje: 'Notificación marcada como leída.' });
 });
 
 module.exports = router;

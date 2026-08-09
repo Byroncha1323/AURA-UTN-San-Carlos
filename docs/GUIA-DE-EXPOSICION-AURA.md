@@ -20,7 +20,7 @@ conflictos y dar trazabilidad a asignaciones y préstamos.
    en el servidor.
 7. Genere un reporte, expórtelo en CSV y muestre la opción de impresión PDF.
 8. Muestre Calendario: elija una fecha, explique los cierres V.3 y las jornadas 08:00–11:30, 13:00–17:00 y 18:00–21:30; luego seleccione un aula.
-9. Cierre con calidad: auditor de comentarios, ESLint, compilación y 43 pruebas automatizadas aprobadas.
+9. Cierre con calidad: auditor de comentarios, ESLint, compilación y 52 pruebas automatizadas aprobadas.
 
 ## Arquitectura que conviene explicar
 
