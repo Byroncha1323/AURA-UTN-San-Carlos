@@ -1,4 +1,33 @@
-# Auditoría extrema de AURA
+# Auditora extrema de AURA
+
+## Addendum de auditora ejecutada el 13-08-2026
+
+Este apartado actualiza el resultado con comprobaciones ejecutadas en la
+revisin final. No se consideran verificadas las operaciones que requieren una
+instancia real de SQL Server, SMTP institucional o una matriz visual fsica.
+
+- `npm run check`: PASS; auditora, ESLint, build y 52/52 pruebas.
+- `npm audit --omit=dev`: PASS; 0 vulnerabilidades de produccin reportadas.
+- `npm --prefix server audit --omit=dev`: PASS; 0 vulnerabilidades de produccin reportadas.
+- Web local: PASS; `http://127.0.0.1:5173/` respondi HTTP 200.
+- API local: PASS; `http://localhost:3000/` respondi HTTP 200.
+- Login administrador demo: PASS; JWT recibido.
+- Inventario: PASS; 37 aulas devueltas por la API.
+- Calendario: PASS; versin institucional `V.3` devuelta.
+- Reporte de uso: PASS; 37 filas devueltas en modo demo.
+- Permiso docente para crear aulas: PASS; la API respondi 403.
+- Conflicto de prstamo duplicado: PASS; la API respondi 422 con mensaje de espacio ocupado.
+- Instalacin desde cero: NO VERIFICADO; npm encontr `EPERM` en la cach global de
+  Windows y el segundo intento aislado no termin dentro del tiempo disponible.
+- SQL Server real: NO VERIFICADO; se revisaron scripts y consultas, pero no hay
+  instancia institucional conectada en este entorno.
+- SMTP real: NO VERIFICADO; se revis el servicio, pero no se envi correo real.
+- Responsive visual completo: PARCIAL; existen pruebas estticas y reglas CSS,
+  pero no se sustituyen las pruebas en dispositivos fsicos.
+- Limpieza de marcadores: no hay `TODO`, `FIXME`, `HACK` ni `debugger` en la
+  aplicacin; s existen `console.log` intencionales para arranque de la API y
+  salida del auditor, por lo que la afirmacin histrica de "ningn console.log"
+  debe entenderse como desactualizada.
 
 Fecha de revisión: 2026-08-09  
 Proyecto: AURA — Administración Universitaria de Recursos y Aulas, UTN Sede San Carlos.

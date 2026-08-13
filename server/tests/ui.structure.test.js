@@ -1,4 +1,9 @@
-// Pruebas de integración estática: protegen decisiones importantes de navegación y PDF.
+/**
+ * Pruebas estticas de la interfaz.
+ *
+ * Revisan el cdigo fuente para proteger decisiones de estructura: mdulo
+ * unificado, impresin limpia y navegacin que no enva formularios por error.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

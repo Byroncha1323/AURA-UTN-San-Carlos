@@ -1,5 +1,7 @@
 # AURA
 
+> Nota para la demostracin: utilice `server/.env.demo.example` como `server/.env`, o ejecute `INICIAR-DEMO.bat`, que lo crea automticamente.
+
 **Administración Universitaria de Recursos y Aulas**
 
 Sistema web para administrar la asignación y el préstamo de aulas de la Universidad

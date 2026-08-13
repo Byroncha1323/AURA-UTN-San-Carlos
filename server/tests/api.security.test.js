@@ -1,4 +1,10 @@
-// Pruebas integrales: levantan la API en un puerto temporal y simulan peticiones reales.
+/**
+ * Pruebas integrales de la API.
+ *
+ * Simulan peticiones reales para comprobar autenticacin, roles, CORS,
+ * encabezados, tamao de solicitudes y reglas del calendario sin depender de
+ * una interfaz grfica.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
@@ -90,11 +96,12 @@ test('publica el calendario oficial y rechaza reservas en un feriado', async () 
 
 // FUZZING BÁSICO: símbolos visibles se guardan como texto y tipos peligrosos se rechazan.
 test('tolera arrobas, comillas, HTML y Unicode sin ejecutar ni dañar el servidor', async () => {
+  // Se usa una fecha lectiva futura para que la prueba siga siendo vlida al pasar los das.
   const motivo = '@@@ <script>alert("x")</script> reunión "AURA" ñ 😀';
   const response = await fetch(`${base}/api/prestamos`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id_aula: 2, fecha_uso: '2026-08-11', hora_inicio: '08:00', hora_fin: '10:00', motivo })
+    body: JSON.stringify({ id_aula: 2, fecha_uso: '2026-08-14', hora_inicio: '08:00', hora_fin: '10:00', motivo })
   });
   assert.equal(response.status, 201);
 

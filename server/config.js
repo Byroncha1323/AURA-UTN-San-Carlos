@@ -1,4 +1,10 @@
-// Variables mínimas necesarias cuando se utiliza la base institucional real.
+/**
+ * Configuracin y reglas de arranque.
+ *
+ * El servidor puede ejecutarse en demo, pero cuando se conecta a SQL Server
+ * exige variables completas y secretos seguros. Fallar temprano evita iniciar
+ * una API que parezca funcionar mientras guarda datos de forma incorrecta.
+ */
 const REQUERIDAS_BD = ['DB_SERVER', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
 
 /**

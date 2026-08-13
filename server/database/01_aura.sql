@@ -3,13 +3,16 @@
   Ejecute este archivo con una cuenta autorizada antes de iniciar la API.
   La cuenta inicial debe cambiar su contraseña después del primer ingreso.
 */
+-- Crea la base nicamente si todava no existe, para que el script sea reutilizable.
 IF DB_ID(N'AURA') IS NULL CREATE DATABASE AURA;
 GO
+-- Cambia el contexto a la base que utilizar AURA.
 USE AURA;
 GO
 
 -- 1. Estructura principal: usuarios, periodos, espacios y relaciones.
 
+-- Tabla de acceso: guarda identidad, rol, estado y recuperacin de contrasea.
 -- Guarda las cuentas, el hash de contraseña, el rol y si pueden iniciar sesión.
 CREATE TABLE Usuarios (
   id_usuario INT IDENTITY(1,1) PRIMARY KEY,
@@ -26,6 +29,7 @@ CREATE TABLE Usuarios (
   fecha_actualizacion DATETIME2 NULL
 );
 
+-- Catlogo de perodos que determina cundo una asignacin semanal es vlida.
 -- Define las fechas oficiales en las que se repite un horario académico.
 CREATE TABLE Periodos_Academicos (
   id_periodo INT IDENTITY(1,1) PRIMARY KEY,
@@ -37,6 +41,7 @@ CREATE TABLE Periodos_Academicos (
   CONSTRAINT CK_Periodo_Fechas CHECK (fecha_fin > fecha_inicio)
 );
 
+-- Inventario fsico de aulas y otros espacios disponibles en cada sede.
 -- Inventario físico de espacios de Eco Campus y Lourdes.
 CREATE TABLE Aulas (
   id_aula INT IDENTITY(1,1) PRIMARY KEY,
@@ -52,6 +57,7 @@ CREATE TABLE Aulas (
   CONSTRAINT UQ_Aula_Sede_Nombre UNIQUE (edificio, nombre)
 );
 
+-- Catlogo independiente para no repetir el nombre de un proyector, aire o recurso.
 -- Catálogo general de recursos como proyectores o aire acondicionado.
 CREATE TABLE Equipamiento (
   id_equipamiento INT IDENTITY(1,1) PRIMARY KEY,
@@ -60,6 +66,7 @@ CREATE TABLE Equipamiento (
   estado NVARCHAR(10) NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo','inactivo'))
 );
 
+-- Relacin muchos-a-muchos: un aula puede tener varios equipos y un equipo varias aulas.
 -- Tabla puente: indica cuántas unidades de cada equipo tiene cada aula.
 CREATE TABLE Aula_Equipamiento (
   id_aula INT NOT NULL,
@@ -70,6 +77,7 @@ CREATE TABLE Aula_Equipamiento (
   FOREIGN KEY (id_equipamiento) REFERENCES Equipamiento(id_equipamiento)
 );
 
+-- Horario fijo de una clase dentro de un perodo acadmico.
 -- 2. Operación: horarios permanentes, préstamos temporales y trazabilidad.
 -- Una asignación representa una clase que se repite cada semana.
 CREATE TABLE Asignaciones (
@@ -96,6 +104,7 @@ CREATE TABLE Asignaciones (
   )
 );
 
+-- Reserva puntual de un aula para una fecha especfica.
 -- Un préstamo representa una reserva para una única fecha y rango horario.
 CREATE TABLE Prestamos (
   id_prestamo INT IDENTITY(1,1) PRIMARY KEY,
@@ -120,6 +129,7 @@ CREATE TABLE Prestamos (
   )
 );
 
+-- Mensajes que la API entrega a una cuenta despus de cambios importantes.
 -- Mensajes internos dirigidos a una cuenta concreta.
 CREATE TABLE Notificaciones (
   id_notificacion INT IDENTITY(1,1) PRIMARY KEY,
@@ -132,6 +142,7 @@ CREATE TABLE Notificaciones (
   fecha_creacion DATETIME2 NOT NULL DEFAULT SYSDATETIME()
 );
 
+-- Bitcora de cambios para saber quin hizo qu operacin y cundo.
 -- Registro inmutable de quién realizó cada cambio importante.
 CREATE TABLE Auditoria (
   id_auditoria BIGINT IDENTITY(1,1) PRIMARY KEY,
@@ -144,12 +155,16 @@ CREATE TABLE Auditoria (
 );
 GO
 
+-- ndice para localizar rpidamente conflictos de clases por aula y perodo.
 CREATE INDEX IX_Asignaciones_Aula_Periodo ON Asignaciones(id_aula,id_periodo,dia_semana,hora_inicio,hora_fin);
+-- ndice para localizar prstamos de un aula en una fecha y rango.
 CREATE INDEX IX_Prestamos_Aula_Fecha ON Prestamos(id_aula,fecha_uso,hora_inicio,hora_fin);
+-- ndice para mostrar notificaciones pendientes de una persona.
 CREATE INDEX IX_Notificaciones_Usuario ON Notificaciones(id_usuario,leida,fecha_creacion);
 GO
 
 -- 3. Procedimientos: centralizan conflictos, disponibilidad y reportes.
+-- Procedimiento que detecta traslapes entre clases semanales del mismo perodo.
 -- Busca clases existentes que choquen con el aula, día y horas propuestos.
 CREATE OR ALTER PROCEDURE sp_DetectarConflictoAsignacion
   @id_aula INT, @dia_semana NVARCHAR(10), @hora_inicio TIME,
@@ -165,6 +180,7 @@ BEGIN
 END;
 GO
 
+-- Procedimiento que detecta prstamos que ocupan el mismo espacio y fecha.
 -- Busca tanto clases semanales como otros préstamos en la fecha solicitada.
 CREATE OR ALTER PROCEDURE sp_DetectarConflictoPrestamo
   @id_aula INT, @fecha_uso DATE, @hora_inicio TIME,
@@ -182,6 +198,7 @@ END;
 GO
 
 -- Devuelve cada aula junto con una bandera que indica si está libre.
+-- Procedimiento que devuelve nicamente aulas libres para fecha, horario y filtros.
 CREATE OR ALTER PROCEDURE sp_ConsultarDisponibilidadAulas
   @fecha DATE, @hora_inicio TIME, @hora_fin TIME,
   @capacidad_min INT = NULL, @tipo NVARCHAR(20) = NULL
@@ -202,6 +219,7 @@ END;
 GO
 
 -- Resume cuántas asignaciones y préstamos tuvo cada espacio en un periodo.
+-- Procedimiento que resume ocupacin por aula para los reportes administrativos.
 CREATE OR ALTER PROCEDURE sp_ReporteUsoAulas
   @id_periodo INT = NULL, @id_aula INT = NULL,
   @fecha_inicio DATE = NULL, @fecha_fin DATE = NULL
@@ -224,6 +242,7 @@ END;
 GO
 
 -- Lista préstamos históricos con filtros opcionales de usuario, fecha y estado.
+-- Procedimiento que permite consultar el historial filtrado de prstamos.
 CREATE OR ALTER PROCEDURE sp_HistorialPrestamos
   @id_aula INT = NULL, @id_usuario INT = NULL,
   @fecha_inicio DATE = NULL, @fecha_fin DATE = NULL,
@@ -247,13 +266,16 @@ GO
 
 -- 4. Datos iniciales para ejecutar una instalación reproducible.
 -- Estos catálogos permiten abrir la aplicación con el inventario básico listo.
+-- Datos iniciales del catlogo de equipos para que la demo pueda mostrar inventario.
 INSERT INTO Equipamiento(nombre,descripcion) VALUES
 ('Proyector','Proyector multimedia'),('Pizarra','Pizarra acrílica'),
 ('Computadora','Equipo de cómputo'),('Aire acondicionado','Climatización');
 
+-- Perodos iniciales utilizados por las asignaciones de demostracin.
 INSERT INTO Periodos_Academicos(nombre,fecha_inicio,fecha_fin,estado)
 VALUES ('III Cuatrimestre 2026','2026-09-01','2026-12-19','activo');
 
+-- Aulas iniciales de las sedes incluidas en el alcance de AURA.
 INSERT INTO Aulas(nombre,edificio,piso,capacidad,tipo) VALUES
 ('301','Eco Campus',1,NULL,'aula'),('302','Eco Campus',1,NULL,'aula'),
 ('303','Eco Campus',1,NULL,'aula'),('304','Eco Campus',1,NULL,'aula'),
@@ -278,6 +300,7 @@ INSERT INTO Aulas(nombre,edificio,piso,capacidad,tipo) VALUES
 ('Aula 103','Lourdes',2,NULL,'aula'),('Aula 102','Lourdes',2,NULL,'aula'),
 ('Comedor Est1','Lourdes',2,NULL,'comedor'),('Comedor Est2','Lourdes',2,NULL,'comedor');
 
+-- Cuenta administrativa inicial; la contrasea debe cambiarse al instalar en produccin.
 INSERT INTO Usuarios(nombre,apellido,correo,contrasena_hash,rol)
 VALUES ('Administrador','AURA','admin@utn.ac.cr',
 '$2b$10$y/IVcpHgO4Qxpv8od9lL4eqsmMtiLJJ6Yu0.Qd5f5sWNNv/yGiOAS','administrador');

@@ -1,4 +1,9 @@
-// Administración de catálogos institucionales: períodos y equipamiento.
+/**
+ * Controlador de configuracin institucional.
+ *
+ * Mantiene catlogos que alimentan los formularios: perodos acadmicos y
+ * equipamiento. Las rutas limitan estas operaciones a los roles autorizados.
+ */
 const sequelize = require('../database');
 const { QueryTypes } = require('sequelize');
 const { responderErrorInterno } = require('../utils/validation');

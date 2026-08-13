@@ -1,4 +1,9 @@
-// Reportes y notificaciones; los indicadores administrativos validan el rol.
+/**
+ * Rutas de reportes y notificaciones.
+ *
+ * Las consultas se protegen segn la sensibilidad de la informacin: no todos
+ * los indicadores deben estar disponibles para todos los roles.
+ */
 const express = require('express');
 const router = express.Router();
 const {

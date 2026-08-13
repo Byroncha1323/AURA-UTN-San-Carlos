@@ -1,4 +1,10 @@
-// Reglas reutilizables para que todos los controladores validen de la misma forma.
+/**
+ * Reglas de validacin compartidas por toda la API.
+ *
+ * Centralizarlas evita que aulas, asignaciones, prstamos y usuarios acepten
+ * formatos diferentes. Estas funciones no conocen Express ni la base de datos;
+ * reciben un valor y devuelven una decisin reutilizable y fcil de probar.
+ */
 const EMAIL_INSTITUCIONAL = /^[a-z0-9._%+-]+@utn\.ac\.cr$/i;
 const NOMBRE = /^[\p{L}][\p{L}\s.'-]{1,99}$/u;
 const HORA = /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;

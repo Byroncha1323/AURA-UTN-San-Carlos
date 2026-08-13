@@ -1,4 +1,10 @@
-// Horarios académicos permanentes y validación de traslapes entre asignaciones.
+/**
+ * Controlador de asignaciones acadmicas.
+ *
+ * Una asignacin representa una clase que se repite durante un perodo. Aqu
+ * se validan docente, aula, horario y perodo; luego se consulta SQL Server
+ * para impedir que dos clases ocupen el mismo espacio al mismo tiempo.
+ */
 const sequelize = require('../database');
 const { QueryTypes } = require('sequelize');
 const { enteroPositivo, rangoInstitucionalValido, responderErrores, responderErrorInterno } = require('../utils/validation');

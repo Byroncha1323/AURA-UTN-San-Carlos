@@ -1,4 +1,9 @@
-// Prueba las funciones que usa React sin depender de un navegador gráfico.
+/**
+ * Pruebas de las funciones puras usadas por React.
+ *
+ * Se ejecutan fuera del navegador para comprobar rpidamente fechas, horarios,
+ * cruces y rendimiento sin tener que montar toda la interfaz.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 

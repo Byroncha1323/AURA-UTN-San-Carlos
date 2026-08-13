@@ -1,4 +1,9 @@
-// Asignaciones: lectura autenticada y cambios limitados a coordinación/administración.
+/**
+ * Rutas REST de asignaciones.
+ *
+ * Este archivo no contiene la lgica de negocio: conecta cada verbo HTTP con
+ * su controlador y coloca primero autenticacin y autorizacin.
+ */
 const express = require('express');
 const router = express.Router();
 const {

@@ -1,4 +1,9 @@
-// Endpoints públicos de autenticación; todos llevan límite de intentos.
+/**
+ * Rutas pblicas de acceso.
+ *
+ * Login y recuperacin no requieren JWT, pero s tienen lmite de intentos
+ * para reducir ataques repetitivos contra las cuentas institucionales.
+ */
 const express = require('express');
 const router = express.Router();
 const { login, recuperarContrasena, restablecerContrasena } = require('../controllers/auth.controller');

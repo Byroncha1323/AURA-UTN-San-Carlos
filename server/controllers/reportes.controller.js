@@ -1,4 +1,10 @@
-// Consultas de solo lectura para indicadores, historial y notificaciones.
+/**
+ * Controlador de reportes y notificaciones.
+ *
+ * Sus operaciones son principalmente de lectura: renen estadsticas de uso,
+ * historial y mensajes para que la interfaz pueda mostrar indicadores o
+ * exportar la informacin sin duplicar consultas en React.
+ */
 const sequelize = require('../database');
 const { QueryTypes } = require('sequelize');
 const { responderErrorInterno } = require('../utils/validation');

@@ -1,4 +1,10 @@
-// Reglas de acceso, recuperación y cambio de contraseña para la base institucional.
+/**
+ * Controlador de autenticacin.
+ *
+ * Gestiona inicio de sesin, recuperacin y cambio de contrasea. Nunca
+ * devuelve la contrasea ni su hash; solo genera un JWT temporal cuando las
+ * credenciales ya fueron verificadas.
+ */
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const sequelize = require('../database');

@@ -1,4 +1,9 @@
-// Usuarios: separa consulta, administración y cambio personal de contraseña.
+/**
+ * Rutas de usuarios.
+ *
+ * Separan la administracin de cuentas del cambio de contrasea personal para
+ * que cada operacin tenga el permiso mnimo necesario.
+ */
 const express = require('express');
 const router = express.Router();
 const {

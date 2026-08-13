@@ -1,4 +1,9 @@
-// Verifica la firma y vencimiento del JWT antes de permitir una ruta privada.
+/**
+ * Middleware de autenticacin.
+ *
+ * Lee el encabezado Bearer, verifica firma y vencimiento del JWT y deja el
+ * usuario validado en `req.usuario` para que las rutas siguientes lo utilicen.
+ */
 const jwt = require('jsonwebtoken');
 
 // Lee "Bearer TOKEN", verifica firma/vencimiento y coloca el usuario en req.usuario.

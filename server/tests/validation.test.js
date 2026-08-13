@@ -1,4 +1,10 @@
-// Pruebas unitarias de cada regla reutilizable de entrada.
+/**
+ * Pruebas unitarias de validacin.
+ *
+ * Cada caso comprueba una regla pequea y aislada; por eso, si falla, se puede
+ * localizar con facilidad si el problema est en correo, contrasea, fecha,
+ * horario, texto o identificadores.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {

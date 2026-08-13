@@ -1,3 +1,11 @@
+/**
+ * Calendario guiado para solicitar un aula.
+ *
+ * Este componente coordina los datos que vienen de la API con las reglas
+ * visuales del calendario. La API sigue siendo la autoridad final: el
+ * componente solo ayuda a que la persona elija una fecha, jornada y aula
+ * vlidas antes de enviar la solicitud.
+ */
 import { useEffect, useMemo, useRef, useState } from "react";
 import api from "../api/api";
 import {

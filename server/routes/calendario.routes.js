@@ -1,4 +1,9 @@
-// Calendario público institucional utilizado por el selector de reservas.
+/**
+ * Rutas de consulta del calendario institucional.
+ *
+ * El frontend las usa para pintar fechas habilitadas y explicar por qu una
+ * fecha est bloqueada. La misma regla se repite en los controladores.
+ */
 const express = require('express');
 const { evaluarFecha, obtenerCalendario } = require('../domain/calendario-institucional');
 

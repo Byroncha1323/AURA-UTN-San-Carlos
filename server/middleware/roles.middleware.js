@@ -1,4 +1,9 @@
-// Se ejecuta después de verificar el JWT y permite solo los roles indicados.
+/**
+ * Middleware de autorizacin por rol.
+ *
+ * Se ejecuta despus de `verificarToken`. No autentica de nuevo: comprueba que
+ * el usuario ya identificado pertenezca a uno de los roles permitidos.
+ */
 // Ejemplo: verificarRol('administrador', 'coordinador') rechaza a un docente.
 const verificarRol = (...rolesPermitidos) => {
   return (req, res, next) => {

@@ -1,6 +1,9 @@
 /**
- * Conexión única a SQL Server. Los controladores reutilizan esta instancia para
- * ejecutar consultas parametrizadas sin abrir una conexión por solicitud.
+ * Conexin nica a SQL Server.
+ *
+ * Sequelize administra el grupo de conexiones y los controladores reutilizan
+ * esta instancia. De esta manera no se abre una conexin nueva para cada
+ * peticin y los valores se pueden enviar como parmetros separados del SQL.
  */
 const { Sequelize } = require('sequelize');
 const path = require('path');

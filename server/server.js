@@ -1,6 +1,9 @@
 /**
- * Composición de la API: valida configuración, instala defensas HTTP, selecciona
- * modo demostrativo o SQL Server y registra las rutas de AURA.
+ * Punto de entrada de la API.
+ *
+ * El orden de preparacin importa: primero se carga el ambiente, luego se
+ * instalan defensas, se decide si se usa demo o SQL Server y finalmente se
+ * publican las rutas. Al final se registran respuestas para 404 y errores.
  */
 const express = require('express');
 const cors = require('cors');

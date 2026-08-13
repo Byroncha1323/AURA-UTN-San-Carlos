@@ -1662,7 +1662,6 @@ function Configuration() {
         equipamiento: [{ id_equipamiento: Number(asignacionEquipo.id_equipamiento), cantidad: Number(asignacionEquipo.cantidad) }],
       });
       setMensaje("Equipamiento registrado en el aula.");
-      setAsignacionEquipo({ id_aula: "", id_equipamiento: "", cantidad: 1 });
       setErroresAsignacion({});
       await cargar();
     } catch (err) {
@@ -1711,7 +1710,7 @@ function Configuration() {
             <label>Aula{erroresAsignacion.id_aula && <span className="field-error">{erroresAsignacion.id_aula}</span>}<select required aria-invalid={Boolean(erroresAsignacion.id_aula)} value={asignacionEquipo.id_aula} onChange={(event) => { setAsignacionEquipo({ ...asignacionEquipo, id_aula: event.target.value }); setErroresAsignacion({ ...erroresAsignacion, id_aula: "" }); }}><option value="">Seleccione un aula</option>{aulas.map((item) => <option key={item.id_aula} value={item.id_aula}>{item.edificio} · {item.nombre}</option>)}</select></label>
             <label>Equipamiento{erroresAsignacion.id_equipamiento && <span className="field-error">{erroresAsignacion.id_equipamiento}</span>}<select required aria-invalid={Boolean(erroresAsignacion.id_equipamiento)} value={asignacionEquipo.id_equipamiento} onChange={(event) => { setAsignacionEquipo({ ...asignacionEquipo, id_equipamiento: event.target.value }); setErroresAsignacion({ ...erroresAsignacion, id_equipamiento: "" }); }}><option value="">Seleccione un recurso</option>{equipos.map((item) => <option key={item.id_equipamiento} value={item.id_equipamiento}>{item.nombre}</option>)}</select></label>
             <label>Cantidad{erroresAsignacion.cantidad && <span className="field-error">{erroresAsignacion.cantidad}</span>}<input type="number" min="1" max="1000" required aria-invalid={Boolean(erroresAsignacion.cantidad)} value={asignacionEquipo.cantidad} onChange={(event) => { setAsignacionEquipo({ ...asignacionEquipo, cantidad: event.target.value }); setErroresAsignacion({ ...erroresAsignacion, cantidad: "" }); }} /></label>
-            <button type="submit" className="primary wide">Registrar en el Aula</button>
+            <button>Registrar en el Aula</button>
           </form>
         </section>
       </div>

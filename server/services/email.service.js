@@ -1,4 +1,10 @@
-// Envía el enlace temporal de recuperación usando el SMTP institucional configurado.
+/**
+ * Servicio de correo de recuperacin.
+ *
+ * Construye y enva un enlace temporal usando las variables SMTP del entorno.
+ * Si el SMTP no est configurado, la API informa el problema sin exponer
+ * secretos ni confirmar datos sensibles de una cuenta.
+ */
 const nodemailer = require('nodemailer');
 
 // Crea el transporte solo al enviar, usando las variables SMTP del entorno.

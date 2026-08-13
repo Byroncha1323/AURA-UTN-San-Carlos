@@ -1,4 +1,10 @@
-// Flujo temporal de solicitud, revisión y cancelación de préstamos de espacios.
+/**
+ * Controlador de prstamos temporales.
+ *
+ * Un prstamo ocupa un aula en una fecha concreta. El flujo pasa por pendiente,
+ * aprobado, rechazado o cancelado y verifica calendario institucional,
+ * horario, permisos y conflictos antes de cambiar el estado.
+ */
 const sequelize = require('../database');
 const { QueryTypes } = require('sequelize');
 const { enteroPositivo, fechaNoPasada, rangoInstitucionalValido, textoEntre, responderErrores, responderErrorInterno } = require('../utils/validation');

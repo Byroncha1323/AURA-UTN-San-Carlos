@@ -1,4 +1,9 @@
-// Comprueba que la API se niegue a arrancar con secretos o variables inseguras.
+/**
+ * Pruebas de configuracin segura.
+ *
+ * Comprueban que la API rechace ambientes incompletos, secretos dbiles o
+ * configuraciones de CORS demasiado abiertas antes de iniciar.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { validarConfiguracion } = require('../config');

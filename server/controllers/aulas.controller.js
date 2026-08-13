@@ -1,4 +1,10 @@
-// Operaciones de aulas, disponibilidad y equipamiento sobre SQL Server.
+/**
+ * Controlador del inventario de espacios.
+ *
+ * Rene consultas, altas, cambios, disponibilidad y equipamiento. Los filtros
+ * llegan desde la interfaz, pero se vuelven a validar y parametrizar antes de
+ * enviarse a SQL Server para evitar datos invlidos o inyeccin SQL.
+ */
 const sequelize = require('../database');
 const { QueryTypes } = require('sequelize');
 const { enteroPositivo, rangoInstitucionalValido, responderErrores, responderErrorInterno } = require('../utils/validation');

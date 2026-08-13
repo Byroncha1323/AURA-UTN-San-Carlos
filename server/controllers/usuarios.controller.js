@@ -1,4 +1,10 @@
-// Administración de cuentas y roles; nunca devuelve hashes de contraseña.
+/**
+ * Controlador de usuarios.
+ *
+ * Administra cuentas, estados y roles institucionales. Las respuestas omiten
+ * siempre el hash de contrasea y las validaciones se aplican antes de guardar
+ * cualquier cambio.
+ */
 const bcrypt = require('bcryptjs');
 const sequelize = require('../database');
 const { QueryTypes } = require('sequelize');

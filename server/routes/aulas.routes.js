@@ -1,4 +1,9 @@
-// Mapa de URLs de aulas hacia controladores; las escrituras requieren administrador.
+/**
+ * Rutas REST del inventario de aulas.
+ *
+ * Las lecturas requieren una sesin vlida; las escrituras adems exigen el
+ * rol administrador porque modifican el inventario institucional.
+ */
 const express = require('express');
 const router = express.Router();
 const {

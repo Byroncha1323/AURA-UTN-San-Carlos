@@ -1,4 +1,9 @@
-// Verifica las fechas copiadas del Calendario Institucional UTN 2026 V.3.
+/**
+ * Pruebas del calendario institucional.
+ *
+ * Protegen la fuente de feriados, cierres, cuatrimestres y jornadas para que
+ * una modificacin accidental no habilite reservas en una fecha bloqueada.
+ */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { evaluarFecha, obtenerCalendario } = require('../domain/calendario-institucional');

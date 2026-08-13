@@ -1,4 +1,9 @@
-// Préstamos: cualquier usuario solicita; solo coordinación o administración revisa.
+/**
+ * Rutas REST de prstamos.
+ *
+ * Un docente puede solicitar y consultar sus prstamos; coordinacin y
+ * administracin pueden revisar, aprobar o rechazar solicitudes.
+ */
 const express = require('express');
 const router = express.Router();
 const {
