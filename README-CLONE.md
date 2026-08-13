@@ -9,7 +9,7 @@
 ## Demo mode
 
 ```bash
-git clone https://github.com/Byroncha1323/AURA-UTN-San-Carlos.git
+git clone --branch public-release https://github.com/Byroncha1323/AURA-UTN-San-Carlos.git
 cd AURA-UTN-San-Carlos
 npm install
 npm --prefix server install
